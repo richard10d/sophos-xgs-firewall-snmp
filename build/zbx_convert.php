@@ -104,6 +104,37 @@ try {
 		}
 		$nformulas = count($formulas);
 
+		// Trigger and trigger prototype expressions, with the parser and validator the trigger API uses.
+		$expressions = [];
+		$collect_t = static function ($o) use (&$collect_t, &$expressions) {
+			if (!is_array($o)) {
+				return;
+			}
+			foreach (['triggers', 'trigger_prototypes'] as $k) {
+				foreach ($o[$k] ?? [] as $t) {
+					$expressions[$t['name']] = $t['expression'];
+					if (($t['recovery_expression'] ?? '') !== '') {
+						$expressions[$t['name'].' (recovery)'] = $t['recovery_expression'];
+					}
+				}
+			}
+			foreach ($o as $v) {
+				$collect_t($v);
+			}
+		};
+		$collect_t($data['zabbix_export']);
+		foreach ($expressions as $name => $expression) {
+			$parser = new CExpressionParser(['usermacros' => true, 'lldmacros' => true]);
+			if ($parser->parse($expression) != CParser::PARSE_SUCCESS) {
+				throw new Exception('trigger "'.$name.'": '.$parser->getError());
+			}
+			$validator = new CExpressionValidator(['usermacros' => true, 'lldmacros' => true]);
+			if (!$validator->validate($parser->getResult()->getTokens())) {
+				throw new Exception('trigger "'.$name.'": '.$validator->getError());
+			}
+		}
+		$ntriggers = count($expressions);
+
 		$schema = $vf->getObject(ZABBIX_EXPORT_VERSION)->getSchema();
 		$data = (new CConstantImportConverter($schema))->convert($data);
 		$data = (new CDefaultImportConverter($schema))->convert($data);
@@ -115,7 +146,7 @@ try {
 		$protos = array_sum(array_map(static fn($r) => $n($r['item_prototypes'] ?? []), $rules));
 		echo "OK native ".ZABBIX_EXPORT_VERSION.": template '".$t['template']."', items ".$n($t['items'] ?? [])
 			.", discovery rules ".$n($rules).", item prototypes $protos, macros ".$n($t['macros'] ?? [])
-			.", triggers ".$n($data['triggers'] ?? []).", $nformulas formulas valid\n";
+			.", triggers ".$n($data['triggers'] ?? []).", $nformulas formulas and $ntriggers trigger expressions valid\n";
 	}
 }
 catch (Throwable $e) {

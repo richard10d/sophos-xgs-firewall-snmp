@@ -2,6 +2,12 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.8.0 — 2026-12-03
+
+- License discovery: the subscriptions each firewall holds, with Warning at 30 days and High at 7 days before expiry, and High once expired or deactivated. Unsubscribed licenses are not discovered. New macros `{$SFOS.LIC.EXPIRY.WARN}`, `{$SFOS.LIC.EXPIRY.CRIT}`, `{$SFOS.LIC.CONTROL}` and `{$SFOS.LIC.STATUS.MATCHES}`.
+- Services: optional *Service X is not running* alert for services marked with `{$SFOS.SERVICE.EXPECTED:"<service>"}` = 1, after `{$SFOS.SERVICE.DOWN.TIME}` (15m). Dead or frozen still alerts for every service.
+- The build also checks every trigger expression with each Zabbix version's own trigger validation.
+
 ## 1.7.0 — 2026-12-03
 
 - WAN ports get a *WAN bandwidth (peak)* graph: download and upload speed with the maximum kept at every point.

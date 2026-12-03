@@ -12,7 +12,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.7.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.8.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -30,6 +30,7 @@ zabbix_export:
       Zone tracking (v1.4.1): with only {$SFOS.API.KEY} set, each enabled interface has a Zone item and a Warning when its zone changes, polled every {$SFOS.API.INTERVAL}.
       Hardware (v1.2): CPU/NPU temperature, fans, power supplies and PoE from the SFOS v22+ MIB, discovered per model.
       Format: Zabbix 6.0. Works with SNMPv2c or SNMPv3; credentials live on the host interface.
+      Licenses (v1.8): subscriptions the firewall holds are discovered with Warning/High alerts before expiry and High once expired; unsubscribed ones are not discovered. Services: dead/frozen always alerts; set {$SFOS.SERVICE.EXPECTED:"<service>"} = 1 to also alert when a service is not running.
     groups:
     - name: Templates/Network devices
     items:
@@ -375,6 +376,20 @@ zabbix_export:
         tags:
         - tag: scope
           value: service
+      - uuid: a38c8e94b86d45efbcb5274a1e97daae
+        expression: '{$SFOS.SERVICE.EXPECTED:"dns"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[dns],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service DNS is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"dns"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service DNS is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[dns])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[dns])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
     - uuid: f666c7c05d544c54bdcf7c42e483a633
       name: Service HA status
       type: SNMP_AGENT
@@ -395,6 +410,20 @@ zabbix_export:
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: AVERAGE
         dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+      - uuid: b65b18ff29fb4208b0fdfc4622cd3c08
+        expression: '{$SFOS.SERVICE.EXPECTED:"ha"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[ha],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service HA is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"ha"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service HA is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[ha])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ha])=6
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
         tags:
@@ -425,6 +454,20 @@ zabbix_export:
         tags:
         - tag: scope
           value: service
+      - uuid: d825404000c9488cbbef38f746c0867e
+        expression: '{$SFOS.SERVICE.EXPECTED:"ips"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[ips],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service IPS is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"ips"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service IPS is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[ips])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ips])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
     - uuid: 46154da7477a4d41bc65e36c131e6d12
       name: Service SSL VPN status
       type: SNMP_AGENT
@@ -445,6 +488,20 @@ zabbix_export:
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: AVERAGE
         dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+      - uuid: fabfe1b0a1f84323a5dba15512251add
+        expression: '{$SFOS.SERVICE.EXPECTED:"sslvpn"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[sslvpn],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service SSL VPN is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"sslvpn"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service SSL VPN is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[sslvpn])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[sslvpn])=6
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
         tags:
@@ -475,6 +532,20 @@ zabbix_export:
         tags:
         - tag: scope
           value: service
+      - uuid: 00dfa8f3760842e893a4ee48dc7b4ed1
+        expression: '{$SFOS.SERVICE.EXPECTED:"ipsec"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[ipsec],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service IPsec VPN is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"ipsec"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service IPsec VPN is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[ipsec])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ipsec])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
     - uuid: 9d1cfde04f6148f997510b357ce5e517
       name: Service Database status
       type: SNMP_AGENT
@@ -500,6 +571,20 @@ zabbix_export:
         tags:
         - tag: scope
           value: service
+      - uuid: 3c8fc5497f174f709acfabb1298dfdf0
+        expression: '{$SFOS.SERVICE.EXPECTED:"database"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[database],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service Database is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"database"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service Database is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[database])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[database])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
     - uuid: dd9f05d259a84110a1ea5ce0891fa8e6
       name: Service Network status
       type: SNMP_AGENT
@@ -520,6 +605,20 @@ zabbix_export:
         opdata: 'State: {ITEM.LASTVALUE1}'
         priority: AVERAGE
         dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+      - uuid: 1872e7c11ad04923af75f09a9c39b908
+        expression: '{$SFOS.SERVICE.EXPECTED:"network"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[network],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service Network is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"network"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service Network is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[network])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[network])=6
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
         tags:
@@ -2622,6 +2721,162 @@ zabbix_export:
           operator: LIKE
           value: 'PoE '
           discover: DISCOVER
+    - uuid: 9728a1f034654a408f29b7cec597c7ed
+      name: License discovery
+      type: SNMP_AGENT
+      snmp_oid: discovery[{#LIC.VALUE},1.3.6.1.4.1.2604.5.1.5]
+      key: sfos.license.discovery
+      delay: 12h
+      filter:
+        conditions:
+        - macro: '{#LIC.STATUS}'
+          value: '{$SFOS.LIC.STATUS.MATCHES}'
+          formulaid: A
+      lifetime: 7d
+      description: 'sfosXGLicenseDetails: one entity per license the firewall holds (by default evaluating, subscribed, expired or deactivated; see {$SFOS.LIC.STATUS.MATCHES}). Licenses that are not subscribed are not discovered, so unused features raise nothing.'
+      item_prototypes:
+      - uuid: 6833841a61dd437ebd6da75263c10d0f
+        name: 'License {#LIC.NAME}: Status'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.5.{#LIC.ID}.1.0
+        key: sfos.license.status[{#LIC.ID}]
+        delay: 1h
+        history: 30d
+        trends: '0'
+        valuemap:
+          name: SFOS license status
+        description: Subscription status from SFOS-FIREWALL-MIB.
+        tags:
+        - tag: component
+          value: license
+        - tag: license
+          value: '{#LIC.NAME}'
+        trigger_prototypes:
+        - uuid: a9bcb729f094409bba03d2e426daa288
+          expression: '{$SFOS.LIC.CONTROL:"{#LIC.NAME}"}=1 and (last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=4 or last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=5)'
+          name: License {#LIC.NAME} has expired
+          opdata: 'Status: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          description: The subscription has expired or been deactivated. If the Client chose not to renew it, set {$SFOS.LIC.CONTROL:"{#LIC.NAME}"} = 0 on the host to stop this alert.
+          dependencies:
+          - name: No SNMP data collection
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          tags:
+          - tag: scope
+            value: license
+      - uuid: 16a1aec73a2f4e74aa05c9bb9bdd965f
+        name: 'License {#LIC.NAME}: Expiry date'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.5.{#LIC.ID}.2.0
+        key: sfos.license.expiry[{#LIC.ID}]
+        delay: 6h
+        history: 30d
+        trends: '0'
+        value_type: CHAR
+        description: Expiry date as the firewall reports it.
+        tags:
+        - tag: component
+          value: license
+        - tag: license
+          value: '{#LIC.NAME}'
+      - uuid: 5b093d99f76c43f98c0a64c4d6b10086
+        name: 'License {#LIC.NAME}: Days until expiry'
+        type: DEPENDENT
+        key: sfos.license.days[{#LIC.ID}]
+        delay: '0'
+        history: 30d
+        trends: '0'
+        value_type: FLOAT
+        valuemap:
+          name: SFOS license days
+        description: Whole days until the expiry date; negative once it has passed. -1 when the license has no expiry date. The item becomes unsupported if the firewall reports a date format the template does not recognize, so check it after linking.
+        preprocessing:
+        - type: JAVASCRIPT
+          parameters:
+          - |
+            // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+            // Turns the license expiry date text from SNMP into whole days left (negative once past).
+            // Returns -1 when there is no expiry date (empty, unlimited or perpetual). Any other text that
+            // isn't a recognized date fails the item, so a format change shows up instead of hiding alerts.
+            var s = String(value).replace(/^\s*"|"\s*$/g, '').trim();
+            if (s === '' || /unlimited|perpetual|never|n\/a|^none$|^-+$/i.test(s)) {
+                return -1;
+            }
+            var mon = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
+            var y, m, d, r;
+            if ((r = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) {
+                y = +r[1]; m = +r[2]; d = +r[3];                                  // 2026-12-31
+            }
+            else if ((r = s.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/))) {
+                y = +r[3]; m = mon[r[1].toLowerCase()]; d = +r[2];                // Dec 31 2026, Thu Dec 31, 2026
+            }
+            else if ((r = s.match(/(\d{1,2})[\s-]+([A-Za-z]{3})[a-z]*\.?[\s,-]+(\d{4})/))) {
+                y = +r[3]; m = mon[r[2].toLowerCase()]; d = +r[1];                // 31 Dec 2026, 31-Dec-2026
+            }
+            else if ((r = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) {
+                y = +r[3]; m = +r[1]; d = +r[2];                                  // 12/31/2026 (month first)
+            }
+            if (!y || !m || !d || m > 12 || d > 31) {
+                throw 'Unrecognized license expiry date: "' + s + '"';
+            }
+            var end = Date.UTC(y, m - 1, d, 23, 59, 59);
+            return Math.floor((end - Date.now()) / 86400000);
+        master_item:
+          key: sfos.license.expiry[{#LIC.ID}]
+        tags:
+        - tag: component
+          value: license
+        - tag: license
+          value: '{#LIC.NAME}'
+      trigger_prototypes:
+      - uuid: a127269ae0f04dd28c2ff6baaacb4ce8
+        expression: '{$SFOS.LIC.CONTROL:"{#LIC.NAME}"}=1 and (last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=1 or last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=3) and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])>=0 and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])<={$SFOS.LIC.EXPIRY.CRIT:"{#LIC.NAME}"}'
+        name: License {#LIC.NAME} expires within {$SFOS.LIC.EXPIRY.CRIT:"{#LIC.NAME}"} days
+        opdata: 'Days left: {ITEM.LASTVALUE2}'
+        priority: HIGH
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: license
+        description: Subscribed or trial license close to its expiry date. Silence one license with {$SFOS.LIC.CONTROL:"{#LIC.NAME}"} = 0; change the thresholds with {$SFOS.LIC.EXPIRY.WARN} and {$SFOS.LIC.EXPIRY.CRIT}.
+      - uuid: c1209df2aadb49c59a0bac658cf6ff74
+        expression: '{$SFOS.LIC.CONTROL:"{#LIC.NAME}"}=1 and (last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=1 or last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=3) and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])>=0 and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])<={$SFOS.LIC.EXPIRY.WARN:"{#LIC.NAME}"}'
+        name: License {#LIC.NAME} expires within {$SFOS.LIC.EXPIRY.WARN:"{#LIC.NAME}"} days
+        opdata: 'Days left: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        dependencies:
+        - name: License {#LIC.NAME} expires within {$SFOS.LIC.EXPIRY.CRIT:"{#LIC.NAME}"} days
+          expression: '{$SFOS.LIC.CONTROL:"{#LIC.NAME}"}=1 and (last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=1 or last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=3) and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])>=0 and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])<={$SFOS.LIC.EXPIRY.CRIT:"{#LIC.NAME}"}'
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: license
+        description: Subscribed or trial license close to its expiry date. Silence one license with {$SFOS.LIC.CONTROL:"{#LIC.NAME}"} = 0; change the thresholds with {$SFOS.LIC.EXPIRY.WARN} and {$SFOS.LIC.EXPIRY.CRIT}.
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |
+          // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+          // Walks sfosXGLicenseDetails (1.3.6.1.4.1.2604.5.1.5) and returns one entity per license,
+          // with its current status. The discovery filter then keeps only the licenses this firewall
+          // actually has (by default: evaluating, subscribed, expired or deactivated).
+          var NAMES = {'1': 'Base Firewall', '2': 'Network Protection', '3': 'Web Protection', '4': 'Email Protection',
+              '5': 'Web Server Protection', '6': 'Zero-Day Protection', '7': 'Enhanced Support',
+              '8': 'Enhanced Plus Support', '9': 'Central Orchestration'};
+          var raw = JSON.parse(value);
+          var rows = Array.isArray(raw) ? raw : (raw.data || []);
+          var out = [];
+          for (var i = 0; i < rows.length; i++) {
+              var p = String(rows[i]['{#SNMPINDEX}'] || '').split('.');
+              if (p.length === 3 && p[1] === '1' && p[2] === '0') {
+                  out.push({'{#LIC.ID}': p[0], '{#LIC.NAME}': NAMES[p[0]] || ('License ' + p[0]),
+                            '{#LIC.STATUS}': String(rows[i]['{#LIC.VALUE}'])});
+              }
+          }
+          return JSON.stringify(out);
     macros:
     - macro: '{$CPU.UTIL.CRIT}'
       value: '90'
@@ -2682,11 +2937,29 @@ zabbix_export:
     - macro: '{$SFOS.FAN.CONTROL}'
       value: '1'
       description: Set to 0 with context, e.g. {$SFOS.FAN.CONTROL:"Fan 2"}=0, for a fan position that is not fitted.
+    - macro: '{$SFOS.LIC.CONTROL}'
+      value: '1'
+      description: Set to 0 with the license name as context, e.g. {$SFOS.LIC.CONTROL:"Web Protection"}, to stop alerts for one license.
+    - macro: '{$SFOS.LIC.EXPIRY.CRIT}'
+      value: '7'
+      description: Days before expiry for the High alert.
+    - macro: '{$SFOS.LIC.EXPIRY.WARN}'
+      value: '30'
+      description: Days before expiry for the Warning alert.
+    - macro: '{$SFOS.LIC.STATUS.MATCHES}'
+      value: ^(1|3|4|5)$
+      description: 'License statuses to discover: 1 evaluating, 3 subscribed, 4 expired, 5 deactivated. 0 none and 2 not subscribed are left out.'
     - macro: '{$SFOS.MEMORY.PUSED.MAX}'
       value: '90'
     - macro: '{$SFOS.POE.UTIL.WARN}'
       value: '90'
       description: Warn when a PoE port uses more than this percent of its configured limit.
+    - macro: '{$SFOS.SERVICE.DOWN.TIME}'
+      value: 15m
+      description: How long an expected service may report anything other than running before it alerts.
+    - macro: '{$SFOS.SERVICE.EXPECTED}'
+      value: '0'
+      description: 'Set to 1 with the service as context on hosts where it must run, e.g. {$SFOS.SERVICE.EXPECTED:"ips"}. Contexts: dns, ha, ips, sslvpn, ipsec, database, network.'
     - macro: '{$SFOS.SWAP.PUSED.MAX}'
       value: '80'
     - macro: '{$SFOS.TEMP.CRIT}'
@@ -2858,6 +3131,26 @@ zabbix_export:
         newvalue: firewall error
       - value: '503'
         newvalue: service unavailable
+    - uuid: 6ebc2a6071334a5185c6293ab753418b
+      name: SFOS license status
+      mappings:
+      - value: '0'
+        newvalue: none
+      - value: '1'
+        newvalue: evaluating
+      - value: '2'
+        newvalue: not subscribed
+      - value: '3'
+        newvalue: subscribed
+      - value: '4'
+        newvalue: expired
+      - value: '5'
+        newvalue: deactivated
+    - uuid: a97021e7799841a1af9428ee9526a895
+      name: SFOS license days
+      mappings:
+      - value: '-1'
+        newvalue: no expiry
   triggers:
   - uuid: 17c165ea0596405287e135a6316d7b59
     expression: last(/Sophos XGS Firewall SNMP/sfos.ha.mode)=1 and last(/Sophos XGS Firewall SNMP/sfos.ha.state)=4

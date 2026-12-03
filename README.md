@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.7.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.8.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -37,7 +37,8 @@ Other design points:
 - Interface items are keyed by **interface name**, not ifIndex. When SFOS adds or removes xfrm interfaces and renumbers ifIndex, history and triggers stay attached to the right port.
 - Only **admin-up** interfaces are discovered. A link alert also checks admin status at alert time, so a port disabled between discovery runs won't alert.
 - **xfrm interfaces are not alerted on.** They get traffic graphs only. Tunnel up/down comes from the SFOS VPN table, by connection name, tied to its local gateway port.
-- Also monitored: CPU, memory, swap, disk, uptime/reboot, firmware change, HA state and failover, and key SFOS services (dead/frozen).
+- Also monitored: CPU, memory, swap, disk, uptime/reboot, firmware change, HA state and failover, and key SFOS services (see [Services and licenses](#services-and-licenses)).
+- **Licenses:** the subscriptions each firewall holds, with alerts before they expire. Features the firewall isn't licensed for are left out.
 - **WAN usage reporting:** weekly and monthly GB, average, peak and 95th percentile per WAN port, ready for Zabbix scheduled PDF reports.
 - **Interface names and zones (SFOS v23+):** items can carry the names assigned on the firewall, read from its REST API. WAN ports can be found by zone, and a zone change on any interface raises a Warning.
 - **Hardware (SFOS v22+):** CPU and NPU temperature, fan speed, power supply status and PoE per port. Each firewall only gets the sensors its model has.
@@ -181,6 +182,11 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$NET.IF.DOWN.TIME}` | 2m | Port must be down this long |
 | `{$NET.IF.CHILD.DOWN.TIME}` | 3m | VLAN window; keep it longer than the port window |
 | `{$SFOS.VPN.CONTROL:"name"}` | 1 | 0 silences one tunnel |
+| `{$SFOS.SERVICE.EXPECTED:"ips"}` | 0 | 1 = alert when that service isn't running. Contexts: dns, ha, ips, sslvpn, ipsec, database, network |
+| `{$SFOS.SERVICE.DOWN.TIME}` | 15m | How long an expected service may be not running before it alerts |
+| `{$SFOS.LIC.EXPIRY.WARN}` / `{$SFOS.LIC.EXPIRY.CRIT}` | 30 / 7 | Days before expiry for the Warning / High license alerts |
+| `{$SFOS.LIC.CONTROL:"Web Protection"}` | 1 | 0 silences one license, e.g. one the Client chose not to renew |
+| `{$SFOS.LIC.STATUS.MATCHES}` | `^(1\|3\|4\|5)$` | License statuses discovered: evaluating, subscribed, expired, deactivated |
 | `{$SFOS.VPN.PARENT.CHECK}` | 1 | 0 = plain tunnel-down alert (no gateway tie) |
 | `{$SFOS.VPN.DOWN.TIME}` | 3m | Tunnel must be inactive this long |
 | `{$SFOS.VPN.TYPE.MATCHES}` | ^(2\|3)$ | Add 1 to include host-to-host connections |
@@ -386,6 +392,30 @@ Menu names are from SFOS v23; confirm them on your firmware. The key only needs 
 | HTTP 401 on *Network interfaces discovery* only, while the status item shows 200 (Zabbix 6.0) | 6.0 masks Secret text macros as `******` in discovery scripts, with or without a proxy | Set `{$SFOS.API.KEY}` to Text on that host. Switch back to Secret text after upgrading to 7.0 or later |
 | forbidden (403) | Poller IP not allowed, or profile too narrow | Check **Allowed IP hosts**, then the profile's Network permission |
 | not found (404) | Firmware older than v23 | Delete the API macros until the firewall is on v23 |
+
+## Services and licenses
+
+**Services.** Seven core SFOS services are checked every 5 minutes: DNS, HA, IPS, SSL VPN, IPsec VPN, Database and Network. Each reports one of eight states (untouched, stopped, initializing, running, exiting, dead, frozen, unregistered).
+
+- **Dead or frozen** always alerts (Average). That means a service that should be running has crashed or hung.
+- **Stopped or untouched** doesn't alert by default, because that's how a service looks when it's unlicensed or not in use: IPS without a subscription, HA on a standalone firewall, SSL VPN at a site that doesn't use it.
+- **Services you rely on:** set `{$SFOS.SERVICE.EXPECTED:"<service>"}` = `1` on the host, for example `{$SFOS.SERVICE.EXPECTED:"ips"}`. Then *Service IPS is not running* fires when it hasn't reported running for `{$SFOS.SERVICE.DOWN.TIME}` (15 minutes), for example after someone turns IPS off. A dead or frozen alert for the same service suppresses it, so a crash still raises one alert.
+
+**Licenses.** *License discovery* reads the firewall's subscriptions twice a day: Base Firewall, Network Protection, Web Protection, Email Protection, Web Server Protection, Zero-Day Protection, Enhanced Support, Enhanced Plus Support and Central Orchestration. Only licenses the firewall holds (evaluating, subscribed, expired or deactivated) are discovered; *not subscribed* ones are left out, so features nobody bought raise nothing.
+
+| Alert | Severity | When |
+| --- | --- | --- |
+| License X expires within 30 days | Warning | Subscribed or trial, 30 days or fewer left (`{$SFOS.LIC.EXPIRY.WARN}`) |
+| License X expires within 7 days | High | 7 days or fewer left (`{$SFOS.LIC.EXPIRY.CRIT}`); suppresses the Warning |
+| License X has expired | High | The status is expired or deactivated |
+
+If a Client chooses not to renew a subscription, set `{$SFOS.LIC.CONTROL:"<license name>"}` = `0` on that host, for example `{$SFOS.LIC.CONTROL:"Web Protection"}`, and its alerts stop.
+
+**Check the expiry date format once.** The firewall reports expiry dates as text, and Sophos doesn't document the format. The template reads the common ones (2026-12-31, Dec 31 2026, 31 Dec 2026, 12/31/2026), and reads "unlimited" or an empty date as no expiry. After linking, open Latest data, filter by tag `component: license`, and check that each *Days until expiry* item shows a number. If one shows **Not supported** with "Unrecognized license expiry date", send the text from its *Expiry date* item so the parser can be extended. To see what a firewall reports:
+
+```
+snmpwalk -v3 -l authPriv -u <secname> -a SHA-256 -A '<authpass>' -x AES -X '<privpass>' -On 172.16.1.4 1.3.6.1.4.1.2604.5.1.5
+```
 
 ## Hardware monitoring (SFOS v22+)
 
