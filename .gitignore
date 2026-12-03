@@ -1,0 +1,3 @@
+build/.zabbix-src/
+__pycache__/
+*.pyc

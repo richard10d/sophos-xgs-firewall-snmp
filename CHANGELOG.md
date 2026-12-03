@@ -2,6 +2,14 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.6.0 — 2026-12-03
+
+- Templates for Zabbix 6.0, 7.0 and 8.0, in `zabbix-6.0/`, `zabbix-7.0/` and `zabbix-8.0/`. The 6.0 file is the source; `build/build_templates.py` builds the others with each Zabbix version's own import converters. All three keep the same element IDs, so upgrading Zabbix and importing the newer file keeps history.
+- The 8.0 file is built against the 8.0 release candidates.
+- `tools/wan_report_dashboards.py` builds the weekly and monthly WAN report dashboards for every firewall through the Zabbix API (6.0, 7.0 and 8.0).
+- The `{$SFOS.API.KEY}` macro description says when Text is needed on 6.0.
+- README: dashboard steps use the Top hosts widget instead of the deprecated Data overview.
+
 ## 1.5.1 — 2026-12-03
 
 - Renamed the template to **Sophos XGS Firewall SNMP** and released it under the MIT License.

@@ -2,12 +2,25 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **File:** `Sophos_XGS_Firewall_SNMP.yaml`, in Zabbix 6.0 export format
-- **Version:** 1.5.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.6.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
 Copyright (c) 2026 Richard Roderick (10D Tech).
+
+## Which file to use
+
+Each Zabbix version has its own folder. Use the file that matches your Zabbix server; the same files are attached to each release on the [Releases](../../releases) page.
+
+| Zabbix | Template file | Status |
+| --- | --- | --- |
+| 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | Tested on XGS 116, 126 and 2100 |
+| 7.0 LTS | [`zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml) | Passes Zabbix 7.0's import validation; not yet run on a 7.0 server |
+| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | Built against the 8.0 release candidates; not yet run on an 8.0 server |
+
+All three files are the same template with the same element IDs, so after you upgrade Zabbix you can import the newer file over the old one and keep all history (see [Upgrading Zabbix](#upgrading-zabbix-60--70--80)). Versions in between (6.2, 6.4, 7.2, 7.4) can import the file for the version below them.
+
+The dashboard script in [`tools/`](tools) works with all three versions.
 
 ## What it does
 
@@ -33,7 +46,7 @@ How the parent tie works: Zabbix can't make a discovered trigger depend on a tri
 
 ## Requirements
 
-- Zabbix server or proxy **6.0.13 or later**. The file is a 6.0 export; Zabbix 7.0 converts 6.0 exports on import, but this template hasn't been tested on 7.0 yet.
+- Zabbix server or proxy **6.0.13 or later**, 7.0 or 8.0, with the matching template file from the table above.
 - Sophos Firewall running SFOS, with the SFOS-FIREWALL-MIB (enterprise OID 1.3.6.1.4.1.2604.5). Hardware sensors need SFOS v22 or later, and the REST API features need v23 or later.
 - Zabbix admin rights, and super admin or equivalent on the Sophos Firewall.
 - fping installed on the server or proxy that polls the firewall (for the ICMP check).
@@ -44,6 +57,8 @@ Tested on XGS 116, XGS 126 and XGS 2100 with Zabbix 6.0, over both SNMPv2c and S
 ## Before you start
 
 1. Export the host's current Zabbix configuration as a backup (Configuration > Hosts > select host > Export).
+
+Menu paths in this guide are from Zabbix 6.0. In 7.0 and 8.0, **Configuration** is called **Data collection**.
 2. Have the SNMP credentials ready in your password manager. Don't paste them into tickets or chat.
 
 ## Installation
@@ -86,7 +101,7 @@ Menu names below match recent SFOS releases; confirm them on your firmware. Use 
 
 ### 3. Import the template
 
-1. Configuration > Templates > **Import** > choose `Sophos_XGS_Firewall_SNMP.yaml`.
+1. Configuration > Templates > **Import** > choose `Sophos_XGS_Firewall_SNMP.yaml` from the folder for your Zabbix version.
 2. Leave the default rules (create new). It lands in *Templates/Network devices*.
 
 ### 4. Link it to the host and retire any old template
@@ -142,6 +157,12 @@ Updating the template in place keeps all history. Item keys don't change between
     - Stop and cancel: an existing item shown as removed (red) and the same key added again (green). That would replace the item and lose its history.
 
 Version 1.5.1 renamed the template. Zabbix matches templates by UUID before name, so importing it over an earlier version renames the existing template in place and keeps its history. Update anything that refers to the template by its old name, such as API scripts.
+
+## Upgrading Zabbix (6.0 → 7.0 → 8.0)
+
+When you upgrade the Zabbix server, it converts the template already in its database, so monitoring carries on. Afterwards, import the file from the new version's folder over it, with the same import settings as above. Every version's file has the same template and element IDs, so Zabbix updates the template in place and keeps all history.
+
+After moving off 6.0, you can switch `{$SFOS.API.KEY}` back to Secret text on hosts where you set it to Text; 7.0 and later pass Secret text to discovery scripts correctly.
 
 ## Rollback
 
@@ -211,13 +232,36 @@ Make one dashboard per site for each report you send; the steps are the same for
 
 1. Monitoring > Dashboard > **Create dashboard**, named for example "Site A – Internet usage, weekly".
 2. Add a **Top hosts** widget, which Zabbix recommends in place of the deprecated Data overview widget:
-    - **Hosts:** that site's firewall. **Host count:** 1.
+    - **Hosts:** that site's firewall. **Host count** (called **Host limit** in 7.0 and 8.0): 1.
     - **Columns:** one per figure. For each, set Data to **Item value**, pick the item (for example "Interface WAN (Port2): WAN downloaded, previous week"), set Aggregation function to **none**, and give it a short Name such as "Downloaded".
     - Each WAN port has eight weekly items, all ending in ", previous week". The monthly items end in ", previous month", except the 95th percentiles, which end in ", last 30 days".
     - With two WAN ports, add one Top hosts widget per port so the row stays readable.
     - On Zabbix 7.2 or later, use the **Top items** widget instead. It selects items by pattern, such as `*previous week*`, so you don't need a column per figure.
 3. Add a **Graph prototype** widget using "Interface {#IFLABEL}: WAN data per hour" from that firewall. The report's period sets the graph's time range.
 4. Save.
+
+### Build the dashboards automatically
+
+`tools/wan_report_dashboards.py` builds the dashboards above through the Zabbix API: a weekly and a monthly dashboard for every firewall that uses this template, each with a Top hosts widget and an hourly graph per WAN port. It needs Python 3 and nothing else.
+
+1. **Create an API token.** In Zabbix, go to **User settings > API tokens** and create one. Its user needs read access to the firewall hosts and a user role that allows API access and creating dashboards.
+2. **Dry run.** On any machine that reaches the Zabbix front end, enter the token at a hidden prompt, then preview the changes:
+    ```
+    read -rsp 'Zabbix API token: ' ZABBIX_API_TOKEN; echo; export ZABBIX_API_TOKEN
+    python3 tools/wan_report_dashboards.py --url https://zabbix.example.lan
+    ```
+    It lists each dashboard it would create, and changes nothing.
+3. **Try one firewall.** Add `--host "<host name>" --apply`, then open the new dashboard and check the figures and the graph.
+4. **Build the rest.** Run again with `--apply`. Add `--share-group "<user group>"` to give a group read-only access. Then run `unset ZABBIX_API_TOKEN`.
+
+Things to know:
+
+- Dashboards are named "<host> - Internet usage, weekly" or "monthly"; change this with `--name`. Hosts with no WAN report items yet are skipped.
+- A dashboard that already exists with that name is left alone. ⚠️ `--replace` rebuilds it and discards any changes you made to it by hand.
+- Run it again after adding firewalls or WAN ports; it creates only what's missing.
+- New dashboards belong to the token's user and are private. The owner of a scheduled report must be able to open its dashboard, so share it with `--share-group` or use the same user.
+- Use `--ca-file` if the front end has a self-signed certificate. `--insecure` turns certificate checks off.
+- It works with Zabbix 6.0, 7.0 and 8.0 and writes each version's widget format. It stops on other versions (6.2, 6.4, 7.2, 7.4), because their widget formats differ.
 
 ### Scheduled PDF
 
@@ -365,11 +409,27 @@ unset C
 - Remote access IPsec is excluded by the type filter so idle connections don't show as down.
 - Port-to-LAG and port-to-bridge membership isn't modeled. A LAG member down raises its own alert.
 
-## Zabbix 7.0
+## Zabbix 7.0 and 8.0 notes
 
-- Zabbix 7.0 converts this 6.0 file on import. UI paths move to Data collection > Templates/Hosts.
-- Consider setting the discovery rules' "Disable lost resources" to Immediately, so removed interfaces stop polling right away.
-- A later revision could switch to 7.0's `walk[]` bulk polling. That would read all interface states in one request per poll.
+- Menu paths move from **Configuration** to **Data collection**.
+- The 7.0 and 8.0 templates behave exactly like the 6.0 one, including keeping lost interfaces' items for 7 days. On these versions you can also set the discovery rules' **Disable lost resources** to Immediately, so removed interfaces stop polling right away.
+- On 8.0 (and 7.2 or later), the **Top items** widget can show the report figures by item pattern instead of one Top hosts column per figure.
+- A later revision could switch to `walk[]` bulk polling on 7.0 and later, reading all interface states in one request per poll.
+
+## Repository layout and maintenance
+
+| Path | What it is |
+| --- | --- |
+| `zabbix-6.0/` | The template for Zabbix 6.0. **This is the source file**: make every change here. |
+| `zabbix-7.0/`, `zabbix-8.0/` | Built from the 6.0 file. Don't edit these by hand. |
+| `tools/` | The dashboard script, for all three versions. |
+| `build/` | The build script that makes the 7.0 and 8.0 files. |
+
+To make a new release:
+
+1. Edit `zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml` and update the version number in its description.
+2. Run `python3 build/build_templates.py --fetch`. It downloads the Zabbix 6.0, 7.0 and 8.0 front-end source, then runs each version's own import validation and converters on the 6.0 file, the same steps Zabbix takes when you import an older file. It writes the 7.0 and 8.0 files, checks each one with its own version's strict import validation, and checks that all three keep the same element IDs. It needs PHP 8 with bcmath, Python 3 with PyYAML, and git.
+3. Add the release to `CHANGELOG.md`, commit, then on GitHub create a release tagged with the version (for example `v1.6.0`). Attach the three template files, renamed with their Zabbix version, for example `Sophos_XGS_Firewall_SNMP_zabbix-7.0.yaml`.
 
 ## License
 
