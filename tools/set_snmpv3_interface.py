@@ -28,12 +28,16 @@ Safety:
   * Configure SNMPv3 on each firewall first. A host switched before its firewall has the
     matching SNMPv3 user goes unavailable until it does.
 
-With --set-macros --apply, it first asks for each host's five macros and saves them on that
-host: {$SNMPV3_SECURITYNAME}, {$SNMPV3_AUTHPASS}, {$SNMPV3_PRIVATEPASS}, {$SFOS.API.KEY}
-and {$SFOS.API.URL}. Passphrases and the API key are typed at hidden prompts and saved as
-Secret text; they are never shown or written to the backup file. Press Enter to keep a
-macro as it is. On Zabbix 6.0, {$SFOS.API.KEY} is saved as Text when {$SFOS.API.URL} is set,
-because 6.0 masks Secret text in the discovery script that uses both.
+With --set-macros --apply, it first sets each host's macros: it asks for
+{$SNMPV3_SECURITYNAME}, {$SNMPV3_AUTHPASS}, {$SNMPV3_PRIVATEPASS} and {$SFOS.API.KEY}, and
+builds {$SFOS.API.URL} itself as https://<the interface's DNS name or IP>:<port>, using
+whichever address "Connect to" uses and the host's {$SFOS.API.PORT} (or --api-port, 4444).
+Passphrases and the API key are typed at hidden prompts and saved as Secret text; they are
+never shown or written to the backup file. Press Enter to keep a macro as it is. On Zabbix
+6.0, {$SFOS.API.KEY} is saved as Text when {$SFOS.API.URL} is set, because 6.0 masks Secret
+text in the discovery script that uses both.
+
+--url is the address of your Zabbix web front end (the one you log in to), not a firewall.
 
 The API token is read from the ZABBIX_API_TOKEN environment variable, or asked for at a
 hidden prompt. It is never accepted on the command line. Works with Zabbix 6.0, 7.0 and 8.0.
@@ -55,7 +59,7 @@ import sys
 import urllib.error
 import urllib.request
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 DEFAULT_TEMPLATE = 'Sophos XGS Firewall SNMP'
 INTERFACE_TYPE_SNMP = 2
 # Values from ui/include/defines.inc.php; the same in Zabbix 6.0, 7.0 and 8.0.
@@ -71,8 +75,8 @@ HOST_MACROS = [
     ('{$SNMPV3_AUTHPASS}', 'SNMPv3 authentication passphrase', True),
     ('{$SNMPV3_PRIVATEPASS}', 'SNMPv3 privacy passphrase', True),
     ('{$SFOS.API.KEY}', 'Sophos REST API key (Enter = none)', True),
-    ('{$SFOS.API.URL}', 'Sophos REST API URL, e.g. https://172.16.1.4:4444 (Enter = none)', False),
 ]
+API_URL = '{$SFOS.API.URL}'   # not asked for: built from the host's SNMP interface address
 FIELDS = ['version', 'contextname', 'securityname', 'securitylevel', 'authprotocol', 'authpassphrase',
           'privprotocol', 'privpassphrase', 'bulk']
 
@@ -105,7 +109,9 @@ class ZabbixApi:
         except urllib.error.HTTPError as e:
             raise ApiError('%s: HTTP %s from %s' % (method, e.code, self.url))
         except urllib.error.URLError as e:
-            raise ApiError('%s: cannot reach %s (%s)' % (method, self.url, e.reason))
+            raise ApiError('%s: cannot reach %s (%s). --url must be your Zabbix web front end, the address you '
+                           'log in to in a browser (http or https as there, plus /zabbix if it uses that path).'
+                           % (method, self.url, e.reason))
         except ValueError:
             raise ApiError('%s: the reply was not JSON. Check that --url points at the Zabbix front end.' % method)
         if 'error' in reply:
@@ -163,8 +169,19 @@ def ask(prompt, secret):
     return input('    %s: ' % prompt).strip()
 
 
-def set_host_macros(api, host, zver):
-    """Prompts for the five macros on one host and saves the ones entered. Returns what changed."""
+def api_url(iface, existing, default_port):
+    """https://<DNS name or IP, whichever the interface connects to>:<{$SFOS.API.PORT} on the host, or default>."""
+    addr = iface['ip'] if str(iface['useip']) == '1' else iface['dns']
+    if not addr:
+        return None
+    if ':' in addr:
+        addr = '[%s]' % addr   # IPv6
+    port = (existing.get('{$SFOS.API.PORT}') or {}).get('value') or default_port
+    return 'https://%s:%s' % (addr, port)
+
+
+def set_host_macros(api, host, zver, iface, default_port):
+    """Prompts for the SNMPv3 macros and API key on one host, builds the API URL, and saves them."""
     print('  %s' % host['name'])
     existing = host_macros(api, host['hostid'])
     values = {}
@@ -172,9 +189,19 @@ def set_host_macros(api, host, zver):
         have = macro in existing
         hint = ' [set; Enter keeps it]' if have else ''
         values[macro] = ask(prompt + hint, secret)
-    url_set = bool(values['{$SFOS.API.URL}']) or bool(existing.get('{$SFOS.API.URL}', {}).get('value'))
+    url = api_url(iface, existing, default_port) if iface else None
+    if url and (existing.get(API_URL) or {}).get('value') != url:
+        values[API_URL] = url
+        print('    %s = %s' % (API_URL, url))
+    elif url:
+        values[API_URL] = ''
+        print('    %s already %s' % (API_URL, url))
+    else:
+        values[API_URL] = ''
+        print('    %s not set: the SNMP interface has no address' % API_URL)
+    url_set = bool(url) or bool((existing.get(API_URL) or {}).get('value'))
     changed = []
-    for macro, _prompt, secret in HOST_MACROS:
+    for macro, _prompt, secret in HOST_MACROS + [(API_URL, '', False)]:
         value = values[macro]
         if not value:
             continue
@@ -247,20 +274,24 @@ def change(api, args):
                           macro_name(args.priv_passphrase) if args.security_level == 'authPriv' else None) if m]
 
     hosts = select_hosts(api, args)
+    ifs = snmp_interfaces(api, [h['hostid'] for h in hosts])
+    main_if = {hid: next((r for r in rows if str(r['main']) == '1'), None) for hid, rows in ifs.items()}
     if args.set_macros:
         if args.apply:
             if not sys.stdin.isatty():
                 sys.exit('--set-macros needs a terminal to prompt for the values.')
             print('Macros for %d host(s). Press Enter to keep a macro as it is.' % len(hosts))
             for h in hosts:
-                set_host_macros(api, h, args.zver)
+                set_host_macros(api, h, args.zver, main_if.get(h['hostid']), args.api_port)
         else:
             print('DRY RUN: --set-macros would ask for these macros on each host (current state shown):')
             for h in hosts:
                 have = host_macros(api, h['hostid'])
-                print('  %s: %s' % (h['name'], ', '.join('%s %s' % (m, 'set' if m in have else 'missing')
-                                                        for m, _p, _s in HOST_MACROS)))
-    ifs = snmp_interfaces(api, [h['hostid'] for h in hosts])
+                iface = main_if.get(h['hostid'])
+                url = api_url(iface, have, args.api_port) if iface else None
+                print('  %s: %s; %s -> %s' % (h['name'], ', '.join('%s %s' % (m, 'set' if m in have else 'missing')
+                                                                  for m, _p, _s in HOST_MACROS),
+                                             API_URL, url or 'not set (no interface address)'))
     print('%s %d host(s). Target: %s, bulk %s.%s' % (
         'APPLY:' if args.apply else 'DRY RUN:', len(hosts), describe(target), 'on' if target['bulk'] == '1' else 'off',
         '' if args.apply else ' Nothing is changed; add --apply.'))
@@ -332,7 +363,8 @@ def rollback(api, args):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n\n')[0],
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
-    p.add_argument('--url', required=True, help='Zabbix front-end URL, e.g. https://zabbix.example.lan')
+    p.add_argument('--url', required=True,
+                   help='your Zabbix web front end (the page you log in to), e.g. http://zabbix.example.lan/zabbix')
     p.add_argument('--template', default=DEFAULT_TEMPLATE, help='template name (default: %(default)s)')
     p.add_argument('--host', action='append', default=[],
                    help='only this host (host name or visible name); repeat for more')
@@ -343,6 +375,8 @@ def main():
     p.add_argument('--backup', metavar='FILE', help='backup file name (default: snmpv3-backup-<date-time>.json)')
     p.add_argument('--set-macros', action='store_true',
                    help='ask for each host\'s SNMPv3 and REST API macros and save them on the host first')
+    p.add_argument('--api-port', default='4444',
+                   help='firewall web admin port for {$SFOS.API.URL} when the host has no {$SFOS.API.PORT} (default: %(default)s)')
     p.add_argument('--all-interfaces', action='store_true', help='change every SNMP interface, not just the main one')
     p.add_argument('--security-name', default='{$SNMPV3_SECURITYNAME}', help='default: %(default)s')
     p.add_argument('--security-level', choices=list(SECURITY_LEVELS), default='authPriv')
