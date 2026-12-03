@@ -69,12 +69,10 @@ Menu names below match recent SFOS releases; confirm them on your firmware. Use 
 
 **SNMPv3**
 
-1. Host > **Macros**, add host-level macros of type **Text**:
+1. Host > **Macros**, add host-level macros. Set both passphrases to type **Secret text**:
    - `{$SNMPV3.SECNAME}` = the SNMPv3 user name
-   - `{$SNMPV3.AUTHPASS}` = authentication passphrase
-   - `{$SNMPV3.PRIVPASS}` = privacy passphrase
-
-   ⚠️ On Zabbix 6.0, SNMPv3 fails if these macros are Secret text, so use Text. Text values show to anyone who can edit the host and appear in host exports, so limit who has edit rights on these hosts. Try Secret text again after upgrading Zabbix.
+   - `{$SNMPV3.AUTHPASS}` = authentication passphrase (Secret text)
+   - `{$SNMPV3.PRIVPASS}` = privacy passphrase (Secret text)
 2. Host > **Interfaces** > SNMP interface:
    - SNMP version: SNMPv3
    - Security name: `{$SNMPV3.SECNAME}`
