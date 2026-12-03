@@ -2,6 +2,14 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.7.0 — 2026-12-03
+
+- WAN ports get a *WAN bandwidth (peak)* graph: download and upload speed with the maximum kept at every point.
+- Utilization against the plan speed: new macros `{$NET.IF.WAN.DOWN.MBPS}` and `{$NET.IF.WAN.UP.MBPS}` (per port, in Mbps) and `{$NET.IF.WAN.BUSY.PCT}` (80). Weekly and monthly peak and 95th percentile as % of plan, and time above the busy threshold.
+- WAN availability: weekly and 30-day availability %, downtime and outage count. WAN ports keep link status history for 35 days.
+- Dashboard script: a utilization and availability table per WAN port, and the peak bandwidth graph beside the hourly data graph.
+- The build checks every calculated formula with each Zabbix version's own item validation.
+
 ## 1.6.0 — 2026-12-03
 
 - Templates for Zabbix 6.0, 7.0 and 8.0, in `zabbix-6.0/`, `zabbix-7.0/` and `zabbix-8.0/`. The 6.0 file is the source; `build/build_templates.py` builds the others with each Zabbix version's own import converters. All three keep the same element IDs, so upgrading Zabbix and importing the newer file keeps history.

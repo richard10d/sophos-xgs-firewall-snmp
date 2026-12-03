@@ -12,7 +12,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.6.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.7.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -22,7 +22,7 @@ zabbix_export:
         Physical/LAG/bridge port down > VLANs on that port (suppressed while parent is down)
         Local gateway interface down > IPsec tunnels listening on it (suppressed while gateway is down)
 
-      WAN usage (v1.1): set {$NET.IF.WAN.MATCHES} per host. WAN ports get weekly (v1.5, tag report: weekly) and monthly (tag report: monthly) GB, average, peak and 95th percentile items, 35-day traffic history and High-severity link alerts.
+      WAN usage (v1.1): set {$NET.IF.WAN.MATCHES} per host. WAN ports get weekly (v1.5, tag report: weekly) and monthly (tag report: monthly) GB, average, peak and 95th percentile items, utilization against the plan speed set in {$NET.IF.WAN.DOWN.MBPS} and {$NET.IF.WAN.UP.MBPS}, availability (v1.7) and a peak bandwidth graph, 35-day traffic history and High-severity link alerts.
 
       Interfaces are keyed by name, not ifIndex, so history survives renumbering when xfrm interfaces come and go.
       xfrm interfaces get traffic graphs only, named as on the firewall when renamed there; tunnel state is alerted by connection name.
@@ -1210,6 +1210,422 @@ zabbix_export:
           value: wan
         - tag: report
           value: weekly
+      - uuid: 47e98b710a8b4278a6e06e0bdde8f93a
+        name: 'Interface {#IFLABEL}: WAN download utilization'
+        type: CALCULATED
+        key: net.if.wan.in.util[{#IFNAME}]
+        delay: 3m
+        history: 35d
+        trends: 400d
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}>0)*(last(//net.if.in[{#IFNAME}]))/(({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: Download rate as a percentage of the plan speed in {$NET.IF.WAN.DOWN.MBPS} (Mbps). 0 while {$NET.IF.WAN.DOWN.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+      - uuid: c357e9fc3e954c3a8015822b81abeec5
+        name: 'Interface {#IFLABEL}: WAN download peak utilization, previous week'
+        type: CALCULATED
+        key: net.if.wan.in.peak.util.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}>0)*(trendmax(//net.if.in[{#IFNAME}],1w:now/w))/(({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: Highest 3-minute average download rate in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), as a percentage of the plan speed. 0 while {$NET.IF.WAN.DOWN.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 0d9d1fc8918145998b3c6ccd58cf17a9
+        name: 'Interface {#IFLABEL}: WAN download 95th percentile utilization, previous week'
+        type: CALCULATED
+        key: net.if.wan.in.p95.util.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}>0)*(percentile(//net.if.in[{#IFNAME}],1w:now/w,95))/(({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: 95th percentile of 3-minute download rates in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), as a percentage of the plan speed. 0 while {$NET.IF.WAN.DOWN.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: bf38bf8b8d994c72b4d2d52ef7583102
+        name: 'Interface {#IFLABEL}: WAN download time above busy threshold, previous week'
+        type: CALCULATED
+        key: net.if.wan.in.busy.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: s
+        params: count(//net.if.wan.in.util[{#IFNAME}],1w:now/w,"gt","{$NET.IF.WAN.BUSY.PCT}")*180
+        description: Time in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time) that download utilization was above {$NET.IF.WAN.BUSY.PCT}% of the plan speed (3-minute samples). 0 while {$NET.IF.WAN.DOWN.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 11d8a72775ba46d7a0069f7c40f2db2f
+        name: 'Interface {#IFLABEL}: WAN download peak utilization, previous month'
+        type: CALCULATED
+        key: net.if.wan.in.peak.util.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}>0)*(trendmax(//net.if.in[{#IFNAME}],1M:now/M))/(({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: Highest 3-minute average download rate in the previous calendar month, as a percentage of the plan speed. 0 while {$NET.IF.WAN.DOWN.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: cc578c507bb84060b66884b11f34de35
+        name: 'Interface {#IFLABEL}: WAN download 95th percentile utilization, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.in.p95.util.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}>0)*(percentile(//net.if.in[{#IFNAME}],30d:now/d,95))/(({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.DOWN.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: 95th percentile of 3-minute download rates in the 30 days ending at midnight, as a percentage of the plan speed. 0 while {$NET.IF.WAN.DOWN.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: fa61c64df71048bf9b18e2dd8522ea01
+        name: 'Interface {#IFLABEL}: WAN download time above busy threshold, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.in.busy.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: s
+        params: count(//net.if.wan.in.util[{#IFNAME}],30d:now/d,"gt","{$NET.IF.WAN.BUSY.PCT}")*180
+        description: Time in the 30 days ending at midnight that download utilization was above {$NET.IF.WAN.BUSY.PCT}% of the plan speed (3-minute samples). 0 while {$NET.IF.WAN.DOWN.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 40bcbd3ce591427485bf1bb2c37cba88
+        name: 'Interface {#IFLABEL}: WAN upload utilization'
+        type: CALCULATED
+        key: net.if.wan.out.util[{#IFNAME}]
+        delay: 3m
+        history: 35d
+        trends: 400d
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}>0)*(last(//net.if.out[{#IFNAME}]))/(({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: Upload rate as a percentage of the plan speed in {$NET.IF.WAN.UP.MBPS} (Mbps). 0 while {$NET.IF.WAN.UP.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+      - uuid: 8c05fa271b0c4a89a42a578f0dce8c47
+        name: 'Interface {#IFLABEL}: WAN upload peak utilization, previous week'
+        type: CALCULATED
+        key: net.if.wan.out.peak.util.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}>0)*(trendmax(//net.if.out[{#IFNAME}],1w:now/w))/(({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: Highest 3-minute average upload rate in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), as a percentage of the plan speed. 0 while {$NET.IF.WAN.UP.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: a09a27f8a7334a7d989165ff8511b5c5
+        name: 'Interface {#IFLABEL}: WAN upload 95th percentile utilization, previous week'
+        type: CALCULATED
+        key: net.if.wan.out.p95.util.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}>0)*(percentile(//net.if.out[{#IFNAME}],1w:now/w,95))/(({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: 95th percentile of 3-minute upload rates in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), as a percentage of the plan speed. 0 while {$NET.IF.WAN.UP.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 652bfb37f06240239f59127bfec0d303
+        name: 'Interface {#IFLABEL}: WAN upload time above busy threshold, previous week'
+        type: CALCULATED
+        key: net.if.wan.out.busy.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: s
+        params: count(//net.if.wan.out.util[{#IFNAME}],1w:now/w,"gt","{$NET.IF.WAN.BUSY.PCT}")*180
+        description: Time in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time) that upload utilization was above {$NET.IF.WAN.BUSY.PCT}% of the plan speed (3-minute samples). 0 while {$NET.IF.WAN.UP.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 6dfc105ca4d24dd188081b2fc4b54298
+        name: 'Interface {#IFLABEL}: WAN upload peak utilization, previous month'
+        type: CALCULATED
+        key: net.if.wan.out.peak.util.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}>0)*(trendmax(//net.if.out[{#IFNAME}],1M:now/M))/(({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: Highest 3-minute average upload rate in the previous calendar month, as a percentage of the plan speed. 0 while {$NET.IF.WAN.UP.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 07438ce589b04c09ad1e83ae61cbf307
+        name: 'Interface {#IFLABEL}: WAN upload 95th percentile utilization, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.out.p95.util.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: ({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}>0)*(percentile(//net.if.out[{#IFNAME}],30d:now/d,95))/(({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}+({$NET.IF.WAN.UP.MBPS:"{#IFNAME}"}=0))*1000000)*100
+        description: 95th percentile of 3-minute upload rates in the 30 days ending at midnight, as a percentage of the plan speed. 0 while {$NET.IF.WAN.UP.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: ba75080899ff4ccb91755d6db6441bef
+        name: 'Interface {#IFLABEL}: WAN upload time above busy threshold, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.out.busy.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: s
+        params: count(//net.if.wan.out.util[{#IFNAME}],30d:now/d,"gt","{$NET.IF.WAN.BUSY.PCT}")*180
+        description: Time in the 30 days ending at midnight that upload utilization was above {$NET.IF.WAN.BUSY.PCT}% of the plan speed (3-minute samples). 0 while {$NET.IF.WAN.UP.MBPS} is not set for this port.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 59775dcd95d844e3aabf8398d02a6b08
+        name: 'Interface {#IFLABEL}: WAN availability, previous week'
+        type: CALCULATED
+        key: net.if.wan.avail.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: 100*count(//net.if.status[{#IFNAME}],1w:now/w,"eq","1")/count(//net.if.status[{#IFNAME}],1w:now/w)
+        description: Share of link status checks in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time) that found the link up. Time the firewall did not answer SNMP is not counted either way.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 73e78f9559a74ce9ab04601dc6937a14
+        name: 'Interface {#IFLABEL}: WAN downtime, previous week'
+        type: CALCULATED
+        key: net.if.wan.downtime.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: s
+        params: count(//net.if.status[{#IFNAME}],1w:now/w,"ne","1")*60
+        description: Time in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time) that the link was not up (1-minute status checks).
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 2bda7313474847c5ae12332ca01217e2
+        name: 'Interface {#IFLABEL}: WAN outages, previous week'
+        type: CALCULATED
+        key: net.if.wan.outages.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: ''
+        params: changecount(//net.if.status[{#IFNAME}],1w:now/w,"inc")
+        description: Number of times the link left the up state in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time).
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: c9da0614598341f0956ebb5dd4f5fa88
+        name: 'Interface {#IFLABEL}: WAN availability, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.avail.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: '%'
+        params: 100*count(//net.if.status[{#IFNAME}],30d:now/d,"eq","1")/count(//net.if.status[{#IFNAME}],30d:now/d)
+        description: Share of link status checks in the 30 days ending at midnight that found the link up. Time the firewall did not answer SNMP is not counted either way.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: e71496b1692746e58ef62e9543e1acc6
+        name: 'Interface {#IFLABEL}: WAN downtime, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.downtime.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: s
+        params: count(//net.if.status[{#IFNAME}],30d:now/d,"ne","1")*60
+        description: Time in the 30 days ending at midnight that the link was not up (1-minute status checks).
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 74c546080746411b85e527de32948285
+        name: 'Interface {#IFLABEL}: WAN outages, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.outages.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: UNSIGNED
+        units: ''
+        params: changecount(//net.if.status[{#IFNAME}],30d:now/d,"inc")
+        description: Number of times the link left the up state in the 30 days ending at midnight.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
       trigger_prototypes:
       - uuid: 5111bbedbb2b40e5819ee9b40ffc94b0
         expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.DOWN.TIME})>=2'
@@ -1304,6 +1720,23 @@ zabbix_export:
           item:
             host: Sophos XGS Firewall SNMP
             key: net.if.wan.out.bytes.hour[{#IFNAME}]
+      - uuid: 584d37c48b094007be666d63b3534c98
+        name: 'Interface {#IFLABEL}: WAN bandwidth (peak)'
+        discover: NO_DISCOVER
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          calc_fnc: MAX
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.in[{#IFNAME}]
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: 2774A4
+          calc_fnc: MAX
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.out[{#IFNAME}]
       preprocessing:
       - type: JAVASCRIPT
         parameters:
@@ -1444,7 +1877,7 @@ zabbix_export:
           operator: LIKE
           value: ': Speed'
           discover: NO_DISCOVER
-      - name: 'WAN interfaces (by name or by zone): usage items, 35d history, High link alerts'
+      - name: 'WAN interfaces (by name or by zone): usage, utilization and availability items, 35d history, High link alerts'
         step: '3'
         filter:
           evaltype: OR
@@ -1478,6 +1911,10 @@ zabbix_export:
           tags:
           - tag: role
             value: wan
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: ': Operational status'
+          history: 35d
     - uuid: 0a2cf566fece47479ca2be4e4443c953
       name: Interface zones discovery (REST API)
       type: DEPENDENT
@@ -2211,9 +2648,18 @@ zabbix_export:
     - macro: '{$NET.IF.IFOPERSTATUS.NOT_MATCHES}'
       value: ^6$
       description: Ignore notPresent(6).
+    - macro: '{$NET.IF.WAN.BUSY.PCT}'
+      value: '80'
+      description: Utilization (% of the plan speed) above which WAN time counts as busy in the reports.
+    - macro: '{$NET.IF.WAN.DOWN.MBPS}'
+      value: '0'
+      description: Plan download speed in Mbps, set per WAN port with context, e.g. {$NET.IF.WAN.DOWN.MBPS:"Port2"} = 500. 0 = not set; utilization items read 0.
     - macro: '{$NET.IF.WAN.MATCHES}'
       value: ^$
       description: Set on each host to the WAN port names, e.g. ^(Port2|Port3)$. Default matches nothing, so no WAN usage items are created until you set it.
+    - macro: '{$NET.IF.WAN.UP.MBPS}'
+      value: '0'
+      description: Plan upload speed in Mbps, set per WAN port with context, e.g. {$NET.IF.WAN.UP.MBPS:"Port2"} = 50. 0 = not set; utilization items read 0.
     - macro: '{$NET.IF.WAN.ZONE.MATCHES}'
       value: ^WAN$
       description: With the REST API on, interfaces in a zone matching this regex are treated as WAN. Set to ^$ to use names only.

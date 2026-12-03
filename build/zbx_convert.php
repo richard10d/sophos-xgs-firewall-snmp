@@ -80,6 +80,30 @@ try {
 		if ($data['zabbix_export']['version'] !== ZABBIX_EXPORT_VERSION) {
 			throw new Exception('file version '.$data['zabbix_export']['version'].' is not native '.ZABBIX_EXPORT_VERSION);
 		}
+		// Calculated item formulas: the import validation above checks structure only, so run each
+		// formula through the same parser and validator the item API uses.
+		$formulas = [];
+		$collect = static function ($o) use (&$collect, &$formulas) {
+			if (!is_array($o)) {
+				return;
+			}
+			if (($o['type'] ?? null) === 'CALCULATED' && isset($o['key'], $o['params'])) {
+				$formulas[$o['key']] = $o['params'];
+			}
+			foreach ($o as $v) {
+				$collect($v);
+			}
+		};
+		$collect($data['zabbix_export']['templates']);
+		foreach ($formulas as $key => $formula) {
+			$error = '';
+			if (!CApiInputValidator::validate(['type' => API_CALC_FORMULA, 'flags' => API_ALLOW_LLD_MACRO],
+					$formula, '/'.$key, $error)) {
+				throw new Exception('formula of '.$key.': '.$error);
+			}
+		}
+		$nformulas = count($formulas);
+
 		$schema = $vf->getObject(ZABBIX_EXPORT_VERSION)->getSchema();
 		$data = (new CConstantImportConverter($schema))->convert($data);
 		$data = (new CDefaultImportConverter($schema))->convert($data);
@@ -91,7 +115,7 @@ try {
 		$protos = array_sum(array_map(static fn($r) => $n($r['item_prototypes'] ?? []), $rules));
 		echo "OK native ".ZABBIX_EXPORT_VERSION.": template '".$t['template']."', items ".$n($t['items'] ?? [])
 			.", discovery rules ".$n($rules).", item prototypes $protos, macros ".$n($t['macros'] ?? [])
-			.", triggers ".$n($data['triggers'] ?? [])."\n";
+			.", triggers ".$n($data['triggers'] ?? []).", $nformulas formulas valid\n";
 	}
 }
 catch (Throwable $e) {

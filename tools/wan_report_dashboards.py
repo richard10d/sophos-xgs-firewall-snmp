@@ -5,8 +5,10 @@
 "Sophos XGS Firewall SNMP" Zabbix template.
 
 For each firewall host linked to the template, this creates one weekly and one
-monthly dashboard. Each WAN port gets a Top hosts widget with its eight usage
-figures and a graph of its hourly data. The dashboards are ready to use in
+monthly dashboard. Each WAN port gets a usage table (data, average, peak and 95th
+percentile), a utilization and availability table, and graphs of its hourly
+data and peak bandwidth. Utilization columns appear only for ports whose plan
+speed is set in {$NET.IF.WAN.DOWN.MBPS} / {$NET.IF.WAN.UP.MBPS}. The dashboards are ready to use in
 Zabbix scheduled reports.
 
 Supports Zabbix 6.0, 7.0 and 8.0 and writes widgets the way each version's own
@@ -32,7 +34,7 @@ import sys
 import urllib.error
 import urllib.request
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 DEFAULT_TEMPLATE = 'Sophos XGS Firewall SNMP'
 DEFAULT_NAME = '{host} - Internet usage, {period}'
 
@@ -68,7 +70,34 @@ PERIODS = {
         ('Upload 95th (30 days)', 'out.p95'),
     ],
 }
-KEY_RE = re.compile(r'^net\.if\.wan\.((?:in|out)\.[a-z0-9.]+)\[(.+)\]$')
+# Utilization and availability columns: (plan direction needed or None, column name, metric).
+HEALTH = {
+    'weekly': [
+        ('DOWN', 'Download peak %', 'in.peak.util.week'),
+        ('UP', 'Upload peak %', 'out.peak.util.week'),
+        ('DOWN', 'Download 95th %', 'in.p95.util.week'),
+        ('UP', 'Upload 95th %', 'out.p95.util.week'),
+        ('DOWN', 'Download busy time', 'in.busy.week'),
+        ('UP', 'Upload busy time', 'out.busy.week'),
+        (None, 'Availability', 'avail.week'),
+        (None, 'Downtime', 'downtime.week'),
+        (None, 'Outages', 'outages.week'),
+    ],
+    'monthly': [
+        ('DOWN', 'Download peak %', 'in.peak.util.month'),
+        ('UP', 'Upload peak %', 'out.peak.util.month'),
+        ('DOWN', 'Download 95th % (30 days)', 'in.p95.util.month'),
+        ('UP', 'Upload 95th % (30 days)', 'out.p95.util.month'),
+        ('DOWN', 'Download busy time (30 days)', 'in.busy.month'),
+        ('UP', 'Upload busy time (30 days)', 'out.busy.month'),
+        (None, 'Availability (30 days)', 'avail.month'),
+        (None, 'Downtime (30 days)', 'downtime.month'),
+        (None, 'Outages (30 days)', 'outages.month'),
+    ],
+}
+PEAK_GRAPH_SUFFIX = ': WAN bandwidth (peak)'
+KEY_RE = re.compile(r'^net\.if\.wan\.([a-z0-9.]+)\[(.+)\]$')
+PLAN_RE = re.compile(r'^\{\$NET\.IF\.WAN\.(DOWN|UP)\.MBPS(?::(.+))?\}$')
 
 
 class ApiError(Exception):
@@ -158,18 +187,52 @@ def top_hosts_widget(zver, hostid, port_title, columns, y):
             'height': TOP_HOSTS_HEIGHT, 'view_mode': 0, 'fields': fields}
 
 
-def graph_widget(zver, graphid, title, y):
+def graph_widget(zver, graphid, title, y, x, width):
     if zver == '6.0':
         fields = [{'type': F_INT, 'name': 'source_type', 'value': 0},
                   {'type': F_GRAPH, 'name': 'graphid', 'value': graphid}]
     else:
         # Source "Graph" is the default; the time period follows the dashboard (and so the report).
         fields = [{'type': F_GRAPH, 'name': 'graphid.0', 'value': graphid}]
-    return {'type': 'graph', 'name': title, 'x': 0, 'y': y, 'width': GRID_WIDTH[zver],
+    return {'type': 'graph', 'name': title, 'x': x, 'y': y, 'width': width,
             'height': GRAPH_HEIGHT, 'view_mode': 0, 'fields': fields}
 
 
-def plan_host(api, zver, host, periods):
+def plan_speeds(api, host, templateid):
+    """Returns {(port or None, 'DOWN'|'UP'): Mbps} for plan speed macros set on the host or template."""
+    macros = api.call('usermacro.get', {'output': ['macro', 'value'], 'hostids': [host['hostid'], templateid],
+                                        'search': {'macro': '{$NET.IF.WAN.'}, 'startSearch': True})
+    speeds = {}
+    for m in macros:
+        mm = PLAN_RE.match(m['macro'])
+        if not mm:
+            continue
+        try:
+            mbps = float(m['value'])
+        except ValueError:
+            continue
+        ctx = mm.group(2)
+        if ctx is not None and ctx.startswith('"') and ctx.endswith('"'):
+            ctx = ctx[1:-1]
+        speeds[(ctx, mm.group(1))] = mbps
+    return speeds
+
+
+def plan_set(speeds, port, direction):
+    """True if a plan speed above 0 applies to this port and direction (context, regex context or default)."""
+    for (ctx, d), mbps in speeds.items():
+        if d != direction or ctx is None:
+            continue
+        if ctx.startswith('regex:'):
+            pattern = ctx[6:].strip('"')
+            if re.search(pattern, port):
+                return mbps > 0
+        elif ctx == port:
+            return mbps > 0
+    return speeds.get((None, direction), 0) > 0
+
+
+def plan_host(api, zver, host, templateid, periods, wide):
     """Returns {period: (widgets, notes)} for one host."""
     items = api.call('item.get', {
         'output': ['itemid', 'name', 'key_', 'status'],
@@ -189,17 +252,23 @@ def plan_host(api, zver, host, periods):
         'hostids': [host['hostid']],
         'selectItems': ['key_'],
     })
-    graph_by_port = {}
+    hourly, peak = {}, {}
     for g in graphs:
         for gi in g.get('items', []):
             metric, port = port_of(gi['key_'])
             if metric in ('in.bytes.hour', 'out.bytes.hour'):
-                graph_by_port[port] = g
+                hourly[port] = g
+                break
+            m = re.match(r'^net\.if\.(?:in|out)\[(.+)\]$', gi['key_'])
+            if m and g['name'].endswith(PEAK_GRAPH_SUFFIX):
+                peak[m.group(1)] = g
                 break
 
+    speeds = plan_speeds(api, host, templateid)
     out = {}
     for period in periods:
         widgets, notes, y = [], [], 0
+        word = 'previous week' if period == 'weekly' else 'previous month'
         for port in sorted(by_port, key=natural_key):
             metrics = by_port[port]
             wanted = PERIODS[period]
@@ -210,18 +279,38 @@ def plan_host(api, zver, host, periods):
                 notes.append('%s: no item for %s, column left out' % (port, ', '.join(missing)))
             cols = [(name, metrics[m]) for name, m in wanted if m in metrics]
             label = port_label(cols[0][1], port)
-            word = 'previous week' if period == 'weekly' else 'previous month'
-            if y + TOP_HOSTS_HEIGHT + GRAPH_HEIGHT > MAX_ROWS:
+
+            health = []
+            for direction, name, m in HEALTH[period]:
+                if m not in metrics:
+                    continue
+                if direction and not plan_set(speeds, port, direction):
+                    continue
+                health.append((name, metrics[m]))
+            unset = [d.lower() for d in ('DOWN', 'UP') if not plan_set(speeds, port, d)]
+            if unset and any(m.endswith('.util') for m in metrics):
+                notes.append('%s: plan %s speed not set, utilization columns left out' % (port, ' and '.join(unset)))
+
+            need = TOP_HOSTS_HEIGHT * (2 if health else 1) + GRAPH_HEIGHT
+            if y + need > MAX_ROWS:
                 notes.append('%s: dashboard is full, port left out' % port)
                 continue
-            widgets.append(top_hosts_widget(zver, host['hostid'], '%s, %s' % (label, word), cols, y))
+            widgets.append(top_hosts_widget(zver, host['hostid'], '%s: usage, %s' % (label, word), cols, y))
             y += TOP_HOSTS_HEIGHT
-            g = graph_by_port.get(port)
-            if g:
-                widgets.append(graph_widget(zver, g['graphid'], g['name'], y))
+            if health:
+                widgets.append(top_hosts_widget(zver, host['hostid'],
+                                                '%s: utilization and availability, %s' % (label, word), health, y))
+                y += TOP_HOSTS_HEIGHT
+            half = wide // 2
+            placed = False
+            for x, g, what in ((0, hourly.get(port), 'hourly data'), (half, peak.get(port), 'peak bandwidth')):
+                if g:
+                    widgets.append(graph_widget(zver, g['graphid'], g['name'], y, x, half))
+                    placed = True
+                else:
+                    notes.append('%s: %s graph not found, graph left out' % (port, what))
+            if placed:
                 y += GRAPH_HEIGHT
-            else:
-                notes.append('%s: hourly graph not found, graph left out' % port)
         out[period] = (widgets, notes)
     return out
 
@@ -301,11 +390,11 @@ def main():
             '' if a.apply else '. Nothing is changed; add --apply to create.'))
 
         for h in hosts:
-            plan = plan_host(api, zver, h, periods)
+            plan = plan_host(api, zver, h, tpl[0]['templateid'], periods, GRID_WIDTH[zver])
             for period in periods:
                 widgets, notes = plan[period]
                 name = a.name.format(host=h['name'], period=period)
-                ports = sum(1 for w in widgets if w['type'] == 'tophosts')
+                ports = len({w['name'].split(': usage')[0] for w in widgets if ': usage, ' in w['name']})
                 for n in notes:
                     print('    note: %s' % n)
                 if not widgets:

@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.6.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.7.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -190,6 +190,8 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$SFOS.POE.UTIL.WARN}` | 90 | PoE warning, percent of the port's limit |
 | `{$NET.IF.WAN.MATCHES}` | `^$` (none) | WAN port names on this host, e.g. `^(Port2\|Port3)$`. Turns on WAN usage items |
 | `{$NET.IF.WAN.ZONE.MATCHES}` | `^WAN$` | With the REST API on, interfaces in a matching zone are treated as WAN. `^$` turns zone detection off |
+| `{$NET.IF.WAN.DOWN.MBPS:"Port2"}` / `{$NET.IF.WAN.UP.MBPS:"Port2"}` | 0 (not set) | Plan download / upload speed of that WAN port in Mbps, for utilization |
+| `{$NET.IF.WAN.BUSY.PCT}` | 80 | Utilization (% of plan) above which time counts as busy |
 | `{$SFOS.API.PORT}` | `4444` | Web admin port for the API poll; the address comes from the host's interface |
 | `{$SFOS.API.URL}` | empty | Optional, e.g. `https://172.16.1.4:4444`. Only needed for interface names on SNMP items and WAN-by-zone. Also overrides the poll's address |
 | `{$SFOS.ZONE.IFTYPE.NOT_MATCHES}` | `^xfrm$` | Interface types left out of zone tracking |
@@ -211,6 +213,18 @@ WAN ports then get a weekly and a monthly set of usage items:
 | WAN download / upload average | Previous week | Previous calendar month | bps |
 | WAN download / upload peak | Previous week | Previous calendar month | bps (highest 3-minute average) |
 | WAN download / upload 95th percentile | Previous week | Last 30 days, ending at midnight | bps |
+| WAN download / upload peak utilization | Previous week | Previous calendar month | % of plan speed |
+| WAN download / upload 95th percentile utilization | Previous week | Last 30 days | % of plan speed |
+| WAN download / upload time above busy threshold | Previous week | Last 30 days | Time above `{$NET.IF.WAN.BUSY.PCT}` (80%) of plan speed |
+| WAN availability | Previous week | Last 30 days | % of link checks that found the link up |
+| WAN downtime | Previous week | Last 30 days | Time the link was not up |
+| WAN outages | Previous week | Last 30 days | Times the link left the up state |
+
+Each WAN port also gets two graphs: *WAN data per hour* (volume) and *WAN bandwidth (peak)*, which draws download and upload speed with the maximum kept at every point, so short bursts stay visible on a week-long graph.
+
+**Utilization needs the plan speed.** Set the circuit's purchased speeds in Mbps on the firewall's host, per WAN port, with context: `{$NET.IF.WAN.DOWN.MBPS:"Port2"}` = `500` and `{$NET.IF.WAN.UP.MBPS:"Port2"}` = `50`. Use plain numbers in Mbps, not suffixes such as `500M`. Until a port's speeds are set, its utilization items read 0 and the dashboard script leaves those columns out. A *WAN download / upload utilization* item per port tracks the current rate as a percentage of the plan every 3 minutes; the busy-time figures count its samples.
+
+**Availability** comes from the 1-minute link status checks, which WAN ports keep for 35 days. A period when the firewall didn't answer SNMP isn't counted as up or down; the ICMP and *No SNMP data* alerts cover that.
 
 A week runs Monday 00:00 to Monday 00:00 in the Zabbix server's time zone. A *WAN downloaded / uploaded, previous hour* item per direction feeds both byte totals. WAN ports also keep 35 days of traffic history, which the percentiles need. Their link-down alerts are raised to **High** and tagged `role: wan`.
 
@@ -220,11 +234,12 @@ Why the monthly 95th percentile is a rolling 30 days: percentiles come from hist
 
 1. **Mark the WAN ports.** Use the REST API (WAN zone) or, on each firewall host, set `{$NET.IF.WAN.MATCHES}`, for example `^Port2$` or `^(Port2|Port3)$`. Use the names exactly as shown in Latest data.
 2. **Rediscover.** Run **Execute now** on the host's *Network interfaces discovery* rule. Then filter Latest data by tag `role: wan` and confirm the WAN items appeared.
-3. **Size the value cache.** ⚠️ Each monthly 95th percentile item reads 30 days of 3-minute samples (about 14,400 values) through the server's value cache. That is roughly 1 MB per WAN port against an 8 MB default. The weekly percentiles read the same data, so they add nothing.
+3. **Set the plan speeds** (optional, for utilization): `{$NET.IF.WAN.DOWN.MBPS:"<port>"}` and `{$NET.IF.WAN.UP.MBPS:"<port>"}` on each firewall host, in Mbps.
+4. **Size the value cache.** ⚠️ The 30-day figures read up to 30 days of history through the server's value cache: about 14,400 traffic samples and 43,200 link status checks per WAN port, roughly 2 MB per port against an 8 MB default. The weekly figures read the same data, so they add little.
     - Set `ValueCacheSize=256M` in `zabbix_server.conf`.
     - Restart `zabbix-server` in a quiet window; monitoring pauses during the restart.
     - Afterwards, watch "Value cache, % used" in the Zabbix server health template.
-4. **Expect a run-in period.** Hourly totals start at the next hour. The first complete weekly figures appear on the Monday after a full Monday-to-Sunday week of data, and the first monthly figures on the 1st after a full month.
+5. **Expect a run-in period.** Hourly totals start at the next hour. The first complete weekly figures appear on the Monday after a full Monday-to-Sunday week of data, and the first monthly figures on the 1st after a full month.
 
 ### Dashboard per site
 
@@ -242,7 +257,7 @@ Make one dashboard per site for each report you send; the steps are the same for
 
 ### Build the dashboards automatically
 
-`tools/wan_report_dashboards.py` builds the dashboards above through the Zabbix API: a weekly and a monthly dashboard for every firewall that uses this template, each with a Top hosts widget and an hourly graph per WAN port. It needs Python 3 and nothing else.
+`tools/wan_report_dashboards.py` builds the dashboards above through the Zabbix API: a weekly and a monthly dashboard for every firewall that uses this template. Each WAN port gets a usage table, a utilization and availability table, and the hourly data and peak bandwidth graphs side by side. Utilization columns appear only for ports whose plan speeds are set. It needs Python 3 and nothing else.
 
 1. **Create an API token.** In Zabbix, go to **User settings > API tokens** and create one. Its user needs read access to the firewall hosts and a user role that allows API access and creating dashboards.
 2. **Dry run.** On any machine that reaches the Zabbix front end, enter the token at a hidden prompt, then preview the changes:
@@ -258,7 +273,7 @@ Things to know:
 
 - Dashboards are named "<host> - Internet usage, weekly" or "monthly"; change this with `--name`. Hosts with no WAN report items yet are skipped.
 - A dashboard that already exists with that name is left alone. ⚠️ `--replace` rebuilds it and discards any changes you made to it by hand.
-- Run it again after adding firewalls or WAN ports; it creates only what's missing.
+- Run it again after adding firewalls or WAN ports; it creates only what's missing. After setting plan speeds, or upgrading from template 1.6 or earlier, rebuild with `--replace` to add the new tables and graph.
 - New dashboards belong to the token's user and are private. The owner of a scheduled report must be able to open its dashboard, so share it with `--share-group` or use the same user.
 - Use `--ca-file` if the front end has a self-signed certificate. `--insecure` turns certificate checks off.
 - It works with Zabbix 6.0, 7.0 and 8.0 and writes each version's widget format. It stops on other versions (6.2, 6.4, 7.2, 7.4), because their widget formats differ.
