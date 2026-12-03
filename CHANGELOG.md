@@ -6,6 +6,7 @@ Updating in place keeps history: item keys don't change between versions, except
 
 - Renamed the template to **Sophos XGS Firewall SNMP** and released it under the MIT License.
 - Tested on XGS 116, XGS 126 and XGS 2100 with SNMPv2c and SNMPv3.
+- README: SNMPv3 passphrase macros must be Text, not Secret text, on Zabbix 6.0.
 - No functional changes. The template UUID and all element UUIDs are unchanged, so importing over an earlier version renames the existing template in place and keeps its history. Update anything that refers to the template by its old name, such as API scripts.
 
 ## 1.5
