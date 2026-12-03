@@ -4,6 +4,8 @@ Updating in place keeps history: item keys don't change between versions, except
 
 ## 1.8.0 — 2026-12-03
 
+- `tools/set_snmpv3_interface.py` switches each firewall's SNMP interface to SNMPv3 (authPriv, SHA256, AES128) through the API, optionally asking for and saving the five host macros first; dry run by default, with backup and rollback.
+- README uses the macro names `{$SNMPV3_SECURITYNAME}`, `{$SNMPV3_AUTHPASS}` and `{$SNMPV3_PRIVATEPASS}`.
 - License discovery: the subscriptions each firewall holds, with Warning at 30 days and High at 7 days before expiry, and High once expired or deactivated. Unsubscribed licenses are not discovered. New macros `{$SFOS.LIC.EXPIRY.WARN}`, `{$SFOS.LIC.EXPIRY.CRIT}`, `{$SFOS.LIC.CONTROL}` and `{$SFOS.LIC.STATUS.MATCHES}`.
 - Services: optional *Service X is not running* alert for services marked with `{$SFOS.SERVICE.EXPECTED:"<service>"}` = 1, after `{$SFOS.SERVICE.DOWN.TIME}` (15m). Dead or frozen still alerts for every service.
 - The build also checks every trigger expression with each Zabbix version's own trigger validation.

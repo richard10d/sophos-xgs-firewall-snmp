@@ -86,19 +86,34 @@ Menu names below match recent SFOS releases; confirm them on your firmware. Use 
 **SNMPv3**
 
 1. Host > **Macros**, add host-level macros. Set both passphrases to type **Secret text**:
-   - `{$SNMPV3.SECNAME}` = the SNMPv3 user name
-   - `{$SNMPV3.AUTHPASS}` = authentication passphrase (Secret text)
-   - `{$SNMPV3.PRIVPASS}` = privacy passphrase (Secret text)
+   - `{$SNMPV3_SECURITYNAME}` = the SNMPv3 user name
+   - `{$SNMPV3_AUTHPASS}` = authentication passphrase (Secret text)
+   - `{$SNMPV3_PRIVATEPASS}` = privacy passphrase (Secret text)
 2. Host > **Interfaces** > SNMP interface:
    - SNMP version: SNMPv3
-   - Security name: `{$SNMPV3.SECNAME}`
+   - Security name: `{$SNMPV3_SECURITYNAME}`
    - Security level: authPriv
    - Authentication protocol: SHA256
-   - Authentication passphrase: `{$SNMPV3.AUTHPASS}`
+   - Authentication passphrase: `{$SNMPV3_AUTHPASS}`
    - Privacy protocol: AES128
-   - Privacy passphrase: `{$SNMPV3.PRIVPASS}`
+   - Privacy passphrase: `{$SNMPV3_PRIVATEPASS}`
    - Use bulk requests: on
 3. If snmpwalk works but Zabbix reports authentication errors, reload the SNMP cache on whichever process polls the host: `zabbix_server -R snmp_cache_reload` or `zabbix_proxy -R snmp_cache_reload`.
+
+**Or switch every firewall with the script.** `tools/set_snmpv3_interface.py` makes the SNMPv3 change above on each host that uses the template, through the Zabbix API, and leaves the address, DNS name and port alone. With `--set-macros` it first asks for each host's five macros (`{$SNMPV3_SECURITYNAME}`, `{$SNMPV3_AUTHPASS}`, `{$SNMPV3_PRIVATEPASS}`, `{$SFOS.API.KEY}`, `{$SFOS.API.URL}`) and saves them on the host; passphrases and the API key are typed at hidden prompts and saved as Secret text (the API key as Text on 6.0 when the URL is set). Press Enter to keep a macro as it is.
+
+```
+read -rsp 'Zabbix API token: ' ZABBIX_API_TOKEN; echo; export ZABBIX_API_TOKEN
+python3 tools/set_snmpv3_interface.py --url https://zabbix.example.lan --set-macros             # preview
+python3 tools/set_snmpv3_interface.py --url https://zabbix.example.lan --host "<host>" --set-macros --apply
+python3 tools/set_snmpv3_interface.py --url https://zabbix.example.lan --status               # check availability
+unset ZABBIX_API_TOKEN
+```
+
+- ⚠️ Set up the SNMPv3 user on each firewall first (step 1). A host switched before its firewall is ready goes unavailable until it is.
+- It's a dry run without `--apply`, and it skips hosts where any of the three SNMPv3 macros isn't defined.
+- `--apply` saves each interface's previous settings to `snmpv3-backup-<date-time>.json` (readable only by you). `--rollback <file> --apply` restores them. Macro values aren't in the backup and aren't rolled back.
+- Do one firewall with `--host` and check `--status` shows it **available** before doing the rest.
 
 ### 3. Import the template
 
