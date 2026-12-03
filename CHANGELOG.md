@@ -2,6 +2,10 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.8.1 — 2026-12-03
+
+- The `interface` tag on interface, tunnel and zone items and their alerts now shows the name assigned on the firewall with the port in brackets, e.g. `SITEA1_SITEC1 (xfrm6)`, instead of only the hardware name. Interfaces that aren't renamed, or hosts without `{$SFOS.API.URL}`, still show the hardware name. Update any action conditions or filters that match this tag.
+
 ## 1.8.0 — 2026-12-03
 
 - `tools/set_snmpv3_interface.py` switches each firewall's SNMP interface to SNMPv3 (authPriv, SHA256, AES128) through the API, optionally asking for and saving the five host macros first; dry run by default, with backup and rollback.

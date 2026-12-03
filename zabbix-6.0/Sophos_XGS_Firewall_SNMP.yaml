@@ -12,7 +12,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.8.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.8.1.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -805,7 +805,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 88a16ed4737b45de98998e4c3cbac1f0
         name: 'Interface {#IFLABEL}: Admin status'
         type: SNMP_AGENT
@@ -823,7 +823,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 589d6d9d0c4c4fe397d23ce0281f5a72
         name: 'Interface {#IFLABEL}: Parent link status ({#IFPARENT.LABEL})'
         type: CALCULATED
@@ -839,7 +839,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 6ba74d6e3cbe49c69d4414d2adc6d99d
         name: 'Interface {#IFLABEL}: Bits received'
         type: SNMP_AGENT
@@ -859,7 +859,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 73003b0c85a34d98ab85da818d8d489a
         name: 'Interface {#IFLABEL}: Bits sent'
         type: SNMP_AGENT
@@ -879,7 +879,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 6822d789f3144089bf15bcc51d1b668b
         name: 'Interface {#IFLABEL}: Inbound packets with errors'
         type: SNMP_AGENT
@@ -896,7 +896,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 702204a60a104aef92cf559b8b312f95
         name: 'Interface {#IFLABEL}: Outbound packets with errors'
         type: SNMP_AGENT
@@ -913,7 +913,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 20a66ee82ac746498b66e6e47632ebc6
         name: 'Interface {#IFLABEL}: Speed'
         type: SNMP_AGENT
@@ -934,7 +934,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: 83dab1e38a924634a524109d876ca668
         name: 'Interface {#IFLABEL}: WAN downloaded, previous hour'
         type: CALCULATED
@@ -951,7 +951,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
       - uuid: 689c73e486934562a0ea33be7bbfea0f
@@ -970,7 +970,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -991,7 +991,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1012,7 +1012,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1033,7 +1033,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1054,7 +1054,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1075,7 +1075,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1096,7 +1096,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1117,7 +1117,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1138,7 +1138,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
       - uuid: d1f4c74150254d8ba562abd1dcc56f95
@@ -1157,7 +1157,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1178,7 +1178,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1199,7 +1199,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1220,7 +1220,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1241,7 +1241,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1262,7 +1262,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1283,7 +1283,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1304,7 +1304,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1325,7 +1325,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
       - uuid: c357e9fc3e954c3a8015822b81abeec5
@@ -1344,7 +1344,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1365,7 +1365,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1386,7 +1386,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1407,7 +1407,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1428,7 +1428,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1449,7 +1449,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1470,7 +1470,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
       - uuid: 8c05fa271b0c4a89a42a578f0dce8c47
@@ -1489,7 +1489,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1510,7 +1510,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1531,7 +1531,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1552,7 +1552,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1573,7 +1573,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1594,7 +1594,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1615,7 +1615,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1636,7 +1636,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1657,7 +1657,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1678,7 +1678,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1699,7 +1699,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1720,7 +1720,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: role
           value: wan
         - tag: report
@@ -1739,7 +1739,7 @@ zabbix_export:
         - tag: scope
           value: availability
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: bc1ecc8665d34164955f4688c001c0a4
         expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})>=2 and max(/Sophos XGS Firewall SNMP/net.if.parent.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})=1'
         name: 'VLAN {#IFLABEL}: Link down (parent {#IFPARENT.LABEL} is up)'
@@ -1753,7 +1753,7 @@ zabbix_export:
         - tag: scope
           value: availability
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         - tag: parent
           value: '{#IFPARENT}'
       - uuid: b533704befef449b8015adefeec62d50
@@ -1771,7 +1771,7 @@ zabbix_export:
         - tag: scope
           value: performance
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: a636374f51194b38bdcf366e686c7c79
         expression: change(/Sophos XGS Firewall SNMP/net.if.speed[{#IFNAME}])<0 and last(/Sophos XGS Firewall SNMP/net.if.speed[{#IFNAME}])>0 and last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1
         recovery_mode: RECOVERY_EXPRESSION
@@ -1788,7 +1788,7 @@ zabbix_export:
         - tag: scope
           value: performance
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       graph_prototypes:
       - uuid: 9a90213df83e4efaa1e98c889bfa2914
         name: 'Interface {#IFLABEL}: Network traffic'
@@ -2055,7 +2055,7 @@ zabbix_export:
         - tag: component
           value: network
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
         trigger_prototypes:
         - uuid: 89426061ab4d42ee83cd3776464acbb3
           expression: last(/Sophos XGS Firewall SNMP/sfos.zone[{#IFNAME}],#1)<>last(/Sophos XGS Firewall SNMP/sfos.zone[{#IFNAME}],#2)
@@ -2070,7 +2070,7 @@ zabbix_export:
           - tag: scope
             value: security
           - tag: interface
-            value: '{#IFNAME}'
+            value: '{#IFLABEL}'
       master_item:
         key: sfos.api.interfaces
       preprocessing:
@@ -2114,7 +2114,7 @@ zabbix_export:
         - tag: component
           value: vpn
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       - uuid: c7a78b365b524199801c08cd07cdea28
         name: 'Tunnel {#IFLABEL}: Bits sent'
         type: SNMP_AGENT
@@ -2134,7 +2134,7 @@ zabbix_export:
         - tag: component
           value: vpn
         - tag: interface
-          value: '{#IFNAME}'
+          value: '{#IFLABEL}'
       graph_prototypes:
       - uuid: d984d333a3c246a5abb71f4b63ac239b
         name: 'Tunnel {#IFLABEL}: Traffic'

@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.8.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.8.1 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -340,7 +340,7 @@ Why names need the URL: names are set when the *Network interfaces discovery* ru
 How it works:
 
 - With `{$SFOS.API.URL}` set, the *Network interfaces discovery* rule calls `GET /api/firewall-config/v1/network/interfaces/network-interfaces` on the firewall each time it runs (hourly), from the Zabbix server or proxy that polls the host.
-- Only item **names** change. Item keys stay on the hardware name, so history is kept, and renaming a port on the firewall later just renames the items at the next discovery.
+- Only item **names** and the `interface` tag change; the tag reads like the names, e.g. `WAN-ISP1 (Port2)`, so Latest data's tag filter lists your names. Item keys stay on the hardware name, so history is kept, and renaming a port on the firewall later just renames the items at the next discovery.
 - Interfaces in the WAN zone get WAN usage items automatically (see *WAN usage reporting*).
 - *Sophos REST API: interface data* makes one API call every `{$SFOS.API.INTERVAL}` (5 minutes). It isn't stored; it feeds two things:
     - *Sophos REST API status*. A Warning fires after 3 failed polls in a row.
