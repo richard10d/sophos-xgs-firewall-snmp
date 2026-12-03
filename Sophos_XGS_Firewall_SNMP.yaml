@@ -1,0 +1,2435 @@
+# Copyright (c) 2026 Richard Roderick (10D Tech)
+# SPDX-License-Identifier: MIT
+# Zabbix 6.0 template: Sophos XGS Firewall SNMP (imports into 7.0)
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-03T00:00:00Z'
+  groups:
+  - uuid: 36bff6c29af64692839d077febfc7079
+    name: Templates/Network devices
+  templates:
+  - uuid: 72b084784cee41a48cba0afef435fc4a
+    template: Sophos XGS Firewall SNMP
+    name: Sophos XGS Firewall SNMP
+    description: |-
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.5.1.
+      By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
+      Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
+      Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
+
+      Dependency chain (one root-cause alert):
+        ICMP unreachable > No SNMP data > everything else
+        Physical/LAG/bridge port down > VLANs on that port (suppressed while parent is down)
+        Local gateway interface down > IPsec tunnels listening on it (suppressed while gateway is down)
+
+      WAN usage (v1.1): set {$NET.IF.WAN.MATCHES} per host. WAN ports get weekly (v1.5, tag report: weekly) and monthly (tag report: monthly) GB, average, peak and 95th percentile items, 35-day traffic history and High-severity link alerts.
+
+      Interfaces are keyed by name, not ifIndex, so history survives renumbering when xfrm interfaces come and go.
+      xfrm interfaces get traffic graphs only, named as on the firewall when renamed there; tunnel state is alerted by connection name.
+      Interface names (v1.3): set {$SFOS.API.URL} and {$SFOS.API.KEY} on a v23 firewall to label interfaces with the names assigned on the firewall and detect WAN ports by zone.
+      Zone tracking (v1.4.1): with only {$SFOS.API.KEY} set, each enabled interface has a Zone item and a Warning when its zone changes, polled every {$SFOS.API.INTERVAL}.
+      Hardware (v1.2): CPU/NPU temperature, fans, power supplies and PoE from the SFOS v22+ MIB, discovered per model.
+      Format: Zabbix 6.0 (imports into 7.0). Works with SNMPv2c or SNMPv3; credentials live on the host interface.
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: 9361952b1f814cc2ade9527d669d47e2
+      name: ICMP ping
+      type: SIMPLE
+      key: icmpping
+      history: 7d
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: 2779361f1b7f4d3fb65d0720c53e4efe
+        expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0
+        name: Unavailable by ICMP ping
+        priority: HIGH
+        description: 'Last three ICMP checks failed. Top of the dependency chain: while this is active, every other alert on this firewall is suppressed.'
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 09661a3e4d2b40f48ca542a8828f4de7
+      name: SNMP agent availability
+      type: INTERNAL
+      key: zabbix[host,snmp,available]
+      history: 7d
+      valuemap:
+        name: zabbix.host.available
+      tags:
+      - tag: component
+        value: health
+      triggers:
+      - uuid: eae60942817b4c1496fa6b197296719b
+        expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        name: No SNMP data collection
+        opdata: 'Current state: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: SNMP polling has failed for {$SNMP.TIMEOUT}. Check SNMPv3 credentials, Device access (SNMP) on the zone Zabbix polls from, and any ACL. All SNMP-based alerts depend on this one.
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: availability
+    - uuid: 2d55d97c57c2498eb00256d1a3b72884
+      name: System uptime
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.2.1.25.1.1.0
+      key: system.hw.uptime
+      delay: 5m
+      history: 7d
+      trends: '0'
+      units: uptime
+      description: HOST-RESOURCES-MIB hrSystemUptime (hardware uptime, not just the SNMP agent).
+      preprocessing:
+      - type: MULTIPLIER
+        parameters:
+        - '0.01'
+      tags:
+      - tag: component
+        value: system
+      triggers:
+      - uuid: 3943b40079224ccf9185015638b808da
+        expression: last(/Sophos XGS Firewall SNMP/system.hw.uptime)<10m
+        name: Firewall has been restarted (uptime < 10m)
+        priority: WARNING
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 9e3aae89d4134de1b9ed6b3446a51c4f
+      name: CPU utilization
+      type: SNMP_AGENT
+      snmp_oid: discovery[{#CPU.UTIL},1.3.6.1.2.1.25.3.3.1.2]
+      key: system.cpu.util
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Average of HOST-RESOURCES-MIB hrProcessorLoad across all cores.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $..['{#CPU.UTIL}'].avg()
+      tags:
+      - tag: component
+        value: cpu
+      triggers:
+      - uuid: 746559ad28d744f9a19a53abb0aa3ba9
+        expression: min(/Sophos XGS Firewall SNMP/system.cpu.util,5m)>{$CPU.UTIL.CRIT}
+        name: High CPU utilization (over {$CPU.UTIL.CRIT}% for 5m)
+        opdata: 'Current: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: performance
+    - uuid: 0b3b72ca99e64d289dca58289b411628
+      name: Device name
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.1.0
+      key: sfos.device.name
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      inventory_link: NAME
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: 7ab1f24269ee4a5687fed8f08effa89e
+      name: Device model
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.2.0
+      key: sfos.device.model
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      inventory_link: MODEL
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: f5e7839150214c18bef2fc95d4a3a845
+      name: Serial number (appliance key)
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.4.0
+      key: sfos.device.serial
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      inventory_link: SERIALNO_A
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: fe780a340b91460fb0c6d614ac1e24c7
+      name: Firmware version
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.3.0
+      key: sfos.device.firmware
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      inventory_link: OS
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: inventory
+      triggers:
+      - uuid: ec706776d499467da75645698c2ac026
+        expression: last(/Sophos XGS Firewall SNMP/sfos.device.firmware,#1)<>last(/Sophos XGS Firewall SNMP/sfos.device.firmware,#2) and length(last(/Sophos XGS Firewall SNMP/sfos.device.firmware))>0
+        name: Firmware version changed (now {ITEM.VALUE})
+        priority: INFO
+        manual_close: 'YES'
+        tags:
+        - tag: scope
+          value: notice
+    - uuid: 9ccc8e6149cf4d2d843d6cac390e0281
+      name: Memory utilization
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.5.2.0
+      key: sfos.memory.pused
+      history: 7d
+      units: '%'
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: 36c071bd3268410c88ddf769bf8c1a06
+        expression: min(/Sophos XGS Firewall SNMP/sfos.memory.pused,15m)>{$SFOS.MEMORY.PUSED.MAX}
+        name: High memory utilization (over {$SFOS.MEMORY.PUSED.MAX}% for 15m)
+        opdata: 'Current: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: fe7cfb85df074211876e2a86dc61a4fc
+      name: Swap utilization
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.5.4.0
+      key: sfos.swap.pused
+      delay: 5m
+      history: 7d
+      units: '%'
+      tags:
+      - tag: component
+        value: memory
+      triggers:
+      - uuid: 3276513f62844010baa2b0b612d7cafa
+        expression: min(/Sophos XGS Firewall SNMP/sfos.swap.pused,30m)>{$SFOS.SWAP.PUSED.MAX}
+        name: High swap utilization (over {$SFOS.SWAP.PUSED.MAX}% for 30m)
+        opdata: 'Current: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: 3286844262024a708ccc09e4cc38fdf5
+      name: Disk utilization
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.4.2.0
+      key: sfos.disk.pused
+      delay: 5m
+      history: 7d
+      units: '%'
+      tags:
+      - tag: component
+        value: storage
+      triggers:
+      - uuid: 6c541bd95b564babb9f1ea0c4ab9d8a2
+        expression: last(/Sophos XGS Firewall SNMP/sfos.disk.pused)>{$SFOS.DISK.PUSED.MAX}
+        name: High disk utilization (over {$SFOS.DISK.PUSED.MAX}%)
+        opdata: 'Current: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: capacity
+    - uuid: a0cd721f428e467a8585e34c82cddd41
+      name: Live users
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.6.0
+      key: sfos.users.live
+      delay: 5m
+      history: 7d
+      tags:
+      - tag: component
+        value: users
+    - uuid: 7a0eecd4f7f5401a9b11c41d0d20f739
+      name: HA mode
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.1.0
+      key: sfos.ha.mode
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS HA mode
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: ha
+    - uuid: bdc3e78654544d7aa4739d072c15726f
+      name: HA state (this node)
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.4.0
+      key: sfos.ha.state
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS HA state
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: ha
+      triggers:
+      - uuid: f1741057c5ca4f8d8b16137982db5a66
+        expression: last(/Sophos XGS Firewall SNMP/sfos.ha.state,#1)<>last(/Sophos XGS Firewall SNMP/sfos.ha.state,#2)
+        recovery_mode: NONE
+        name: HA state changed (now {ITEM.VALUE})
+        priority: WARNING
+        description: The HA role of this node changed, for example after a failover. Acknowledge to close.
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: ha
+    - uuid: a8d3be4bcf2d40679311e3df046a17e8
+      name: HA state (peer)
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.5.0
+      key: sfos.ha.peer.state
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS HA state
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: ha
+    - uuid: 7bfafe960b9940178bf1dec09b5a7563
+      name: Service DNS status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.8.0
+      key: sfos.service[dns]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 4c3029b600ba4728acd458ba962daabf
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[dns])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[dns])=6
+        name: Service DNS is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+    - uuid: f666c7c05d544c54bdcf7c42e483a633
+      name: Service HA status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.9.0
+      key: sfos.service[ha]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 23dc80d89b5a49e59e5cb6f845c648a1
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[ha])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ha])=6
+        name: Service HA is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+    - uuid: e12d16e74736494081f198f543433b5f
+      name: Service IPS status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.10.0
+      key: sfos.service[ips]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: d987dbd5522942e2906c8d73fbd87262
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[ips])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ips])=6
+        name: Service IPS is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+    - uuid: 46154da7477a4d41bc65e36c131e6d12
+      name: Service SSL VPN status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.14.0
+      key: sfos.service[sslvpn]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 6b607973ed624e25939b0c0ad7f33648
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[sslvpn])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[sslvpn])=6
+        name: Service SSL VPN is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+    - uuid: 68beaa4ffab14bd58a5804034141e737
+      name: Service IPsec VPN status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.15.0
+      key: sfos.service[ipsec]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 5d27037e9dab4cc1822edef046978e92
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[ipsec])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ipsec])=6
+        name: Service IPsec VPN is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+    - uuid: 9d1cfde04f6148f997510b357ce5e517
+      name: Service Database status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.16.0
+      key: sfos.service[database]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 45e065861a1d43c6907ff230442c9d49
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[database])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[database])=6
+        name: Service Database is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+    - uuid: dd9f05d259a84110a1ea5ce0891fa8e6
+      name: Service Network status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.17.0
+      key: sfos.service[network]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: a6a563bab9b741e59f97b2f533af5ab1
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[network])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[network])=6
+        name: Service Network is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: service
+    - uuid: f4874f10a85d4f26be6536663f350db4
+      name: 'Sophos REST API: interface data'
+      type: SCRIPT
+      key: sfos.api.interfaces
+      delay: '{$SFOS.API.INTERVAL}'
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      params: |
+        // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+        // Reads the interface list from the SFOS v23 REST API once per interval.
+        // Address: {$SFOS.API.URL} when set, otherwise https://{HOST.CONN}:{$SFOS.API.PORT}.
+        // Returns {"status": <code>, "zones": {...}, "interfaces": [...]}.
+        // status: 0 = {$SFOS.API.KEY} not set, 1 = API unreachable, 2 = response was
+        // not JSON, otherwise the HTTP status. "interfaces" is left out when the API
+        // fails, so the zone discovery keeps its items instead of dropping them.
+        var p = JSON.parse(value);
+        var key = String(p.key || ''), url = String(p.url || '');
+        var host = String(p.host || ''), port = String(p.port || '4444');
+
+        function set(v) {
+            return v.length > 0 && v.indexOf('{$') !== 0 && v.indexOf('{HOST.') !== 0 && v !== '*UNKNOWN*';
+        }
+
+        function out(status, zones, list) {
+            var o = {status: status, zones: zones || {}};
+            if (list) { o.interfaces = list; }
+            return JSON.stringify(o);
+        }
+
+        if (!set(key)) {
+            return out(0, {}, []);
+        }
+        if (!set(url)) {
+            if (!set(host)) { return out(1); }
+            url = 'https://' + host + ':' + (set(port) ? port : '4444');
+        }
+
+        var base = url.replace(/\/+$/, '') + '/api/firewall-config/v1/network/interfaces/network-interfaces';
+        var req = new HttpRequest();
+        req.addHeader('Accept: application/json');
+        req.addHeader('Authorization: Bearer ' + key);
+
+        var zones = {}, rows = {}, src = {}, order = [];
+        for (var page = 1; page <= 20; page++) {
+            var body;
+            try {
+                body = req.get(base + '?page=' + page + '&pageSize=100');
+            } catch (e) {
+                return out(1);
+            }
+            var status = req.getStatus();
+            if (status !== 200) {
+                return out(status);
+            }
+            var data;
+            try {
+                data = JSON.parse(body);
+            } catch (e) {
+                return out(2);
+            }
+            var items = Array.isArray(data) ? data : (data.items || []);
+            for (var i = 0; i < items.length; i++) {
+                var it = items[i] || {};
+                var hw = String(it.hardwareName || '');
+                var type = String(it.type || '');
+                if (type === 'vlan' && hw.indexOf('.') < 0) {
+                    var vid = it.vlanId || it.vlanID || (it.vlan && it.vlan.id);
+                    if (!vid) { continue; }
+                    hw = hw + '.' + vid;
+                }
+                if (!hw) { continue; }
+                // a VLAN entry must never overwrite its physical parent
+                if (zones[hw] && src[hw] !== 'vlan' && type === 'vlan') { continue; }
+                var name = String(it.name || '').replace(/^\s+|\s+$/g, '');
+                if (!(hw in zones)) { order.push(hw); }
+                zones[hw] = String((it.zone && it.zone.name) || 'none');
+                src[hw] = type;
+                rows[hw] = {
+                    '{#IFNAME}': hw,
+                    '{#IFLABEL}': (name && name !== hw) ? name + ' (' + hw + ')' : hw,
+                    '{#IFZONE}': zones[hw],
+                    '{#IFTYPE}': type,
+                    '{#IFENABLED}': it.enabled === false ? '0' : '1'
+                };
+            }
+            var size = (data.pages && data.pages.size > 0) ? data.pages.size : 100;
+            if (Array.isArray(data) || items.length < size) {
+                break;
+            }
+        }
+        var list = [];
+        for (var j = 0; j < order.length; j++) { list.push(rows[order[j]]); }
+        return out(200, zones, list);
+      description: One REST API call per interval (GET network-interfaces) to https://{HOST.CONN}:{$SFOS.API.PORT}, or {$SFOS.API.URL} when set. Feeds the API status item and the interface zone discovery. Not stored itself.
+      timeout: 10s
+      parameters:
+      - name: host
+        value: '{HOST.CONN}'
+      - name: port
+        value: '{$SFOS.API.PORT}'
+      - name: url
+        value: '{$SFOS.API.URL}'
+      - name: key
+        value: '{$SFOS.API.KEY}'
+      tags:
+      - tag: component
+        value: api
+    - uuid: a4aed65f9342473c85a7be734abb408f
+      name: Sophos REST API status
+      type: DEPENDENT
+      key: sfos.api.status
+      delay: '0'
+      history: 7d
+      trends: '0'
+      description: 'Result of the REST API poll: 200 = OK. 0 = {$SFOS.API.KEY} not set on this host, 1 = unreachable, 2 = response was not JSON, otherwise the HTTP status.'
+      valuemap:
+        name: SFOS REST API status
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.status
+      master_item:
+        key: sfos.api.interfaces
+      tags:
+      - tag: component
+        value: api
+      triggers:
+      - uuid: f7a85a91c1884b37b8ad7f42f55824c6
+        expression: count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","200")=0 and count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","0")=0
+        name: 'Sophos REST API: requests failing'
+        opdata: 'Last result: {ITEM.LASTVALUE1}'
+        priority: WARNING
+        description: 'The last 3 checks of the REST API failed. While it fails, interface discovery keeps the last known names but stops picking up new or removed interfaces. 401: API key wrong or expired (keys last one year). 403: poller IP not under Administration > API access, or the admin profile lacks Network read access. 404: firmware older than v23. Unreachable: check HTTPS device access for the poller.'
+        dependencies:
+        - name: Unavailable by ICMP ping
+          expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0
+        tags:
+        - tag: scope
+          value: availability
+    discovery_rules:
+    - uuid: f13a1b5d2d0849ac8eea44a27af765d1
+      name: Network interfaces discovery
+      type: SNMP_AGENT
+      snmp_oid: discovery[{#IFOPERSTATUS},1.3.6.1.2.1.2.2.1.8,{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFDESCR},1.3.6.1.2.1.2.2.1.2,{#IFTYPE},1.3.6.1.2.1.2.2.1.3]
+      key: net.if.discovery
+      delay: 1h
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFADMINSTATUS}'
+          value: '{$NET.IF.IFADMINSTATUS.MATCHES}'
+          formulaid: A
+        - macro: '{#IFOPERSTATUS}'
+          value: '{$NET.IF.IFOPERSTATUS.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: B
+        - macro: '{#IFNAME}'
+          value: '{$NET.IF.IFNAME.MATCHES}'
+          formulaid: C
+        - macro: '{#IFNAME}'
+          value: '{$NET.IF.IFNAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: D
+      lifetime: 7d
+      description: Admin-up interfaces only. Tunnel (xfrm) and kernel virtual interfaces are excluded; IPsec tunnels are monitored by name in the VPN discovery instead. With {$SFOS.API.URL} and {$SFOS.API.KEY} set, interface names and WAN-by-zone come from the SFOS v23 REST API (discovery rules cannot see the host address, so this needs {$SFOS.API.URL}); if that API fails, this rule reports the error and keeps the last discovered names until it succeeds again.
+      item_prototypes:
+      - uuid: 0146e59f4ee2426094a99b7213f82909
+        name: 'Interface {#IFLABEL}: Operational status'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+        key: net.if.status[{#IFNAME}]
+        history: 7d
+        trends: '0'
+        description: IF-MIB ifOperStatus. Keyed by interface name so history survives ifIndex renumbering.
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 88a16ed4737b45de98998e4c3cbac1f0
+        name: 'Interface {#IFLABEL}: Admin status'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+        key: net.if.adminstatus[{#IFNAME}]
+        history: 7d
+        trends: '0'
+        valuemap:
+          name: IF-MIB::ifAdminStatus
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 589d6d9d0c4c4fe397d23ce0281f5a72
+        name: 'Interface {#IFLABEL}: Parent link status ({#IFPARENT.LABEL})'
+        type: CALCULATED
+        key: net.if.parent.status[{#IFNAME}]
+        delay: 30s
+        history: 7d
+        trends: '0'
+        params: last(//net.if.status[{#IFPARENT}])
+        description: Operational status of the parent interface. Only created for VLAN sub-interfaces (see LLD override).
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 6ba74d6e3cbe49c69d4414d2adc6d99d
+        name: 'Interface {#IFLABEL}: Bits received'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+        key: net.if.in[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        units: bps
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 73003b0c85a34d98ab85da818d8d489a
+        name: 'Interface {#IFLABEL}: Bits sent'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+        key: net.if.out[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        units: bps
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 6822d789f3144089bf15bcc51d1b668b
+        name: 'Interface {#IFLABEL}: Inbound packets with errors'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+        key: net.if.in.errors[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 702204a60a104aef92cf559b8b312f95
+        name: 'Interface {#IFLABEL}: Outbound packets with errors'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+        key: net.if.out.errors[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 20a66ee82ac746498b66e6e47632ebc6
+        name: 'Interface {#IFLABEL}: Speed'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+        key: net.if.speed[{#IFNAME}]
+        delay: 5m
+        history: 7d
+        trends: '0'
+        units: bps
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '1000000'
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: 83dab1e38a924634a524109d876ca668
+        name: 'Interface {#IFLABEL}: WAN downloaded, previous hour'
+        type: CALCULATED
+        key: net.if.wan.in.bytes.hour[{#IFNAME}]
+        delay: 1h
+        history: 35d
+        trends: 400d
+        value_type: FLOAT
+        units: B
+        params: avg(//net.if.in[{#IFNAME}],1h:now/h)*3600/8
+        description: Bytes for the previous full clock hour (average rate x 3600 / 8). Feeds the monthly total. Do not use Execute now on this item.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+      - uuid: 689c73e486934562a0ea33be7bbfea0f
+        name: 'Interface {#IFLABEL}: WAN downloaded, previous month'
+        type: CALCULATED
+        key: net.if.wan.in.bytes.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: B
+        params: trendsum(//net.if.wan.in.bytes.hour[{#IFNAME}],1M:now/M)
+        description: Total bytes for the previous calendar month (sum of hourly totals). Zabbix shows B with 1024-based prefixes.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 840eae7e530446ae9f24ccfba2e1bd45
+        name: 'Interface {#IFLABEL}: WAN download average, previous month'
+        type: CALCULATED
+        key: net.if.wan.in.avg.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendavg(//net.if.in[{#IFNAME}],1M:now/M)
+        description: Average rate for the previous calendar month, from hourly trends.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 9cf326c2f07f47a7b7686c15d1885c73
+        name: 'Interface {#IFLABEL}: WAN download peak, previous month'
+        type: CALCULATED
+        key: net.if.wan.in.peak.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendmax(//net.if.in[{#IFNAME}],1M:now/M)
+        description: Highest 3-minute average rate in the previous calendar month.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 61cc4588ef4643bea6e11b0e1492e2b2
+        name: 'Interface {#IFLABEL}: WAN download 95th percentile, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.in.p95[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: percentile(//net.if.in[{#IFNAME}],30d:now/d,95)
+        description: 95th percentile of 3-minute samples over the 30 days ending at midnight. History functions cannot align to calendar months, so this is a rolling 30-day window.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: d348c719b7d74510b5d034db93790511
+        name: 'Interface {#IFLABEL}: WAN downloaded, previous week'
+        type: CALCULATED
+        key: net.if.wan.in.bytes.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: B
+        params: trendsum(//net.if.wan.in.bytes.hour[{#IFNAME}],1w:now/w)
+        description: Total bytes for the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), summed from the hourly totals. Zabbix shows B with 1024-based prefixes.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 5be6e588ba7f434bb691d107ca2396c8
+        name: 'Interface {#IFLABEL}: WAN download average, previous week'
+        type: CALCULATED
+        key: net.if.wan.in.avg.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendavg(//net.if.in[{#IFNAME}],1w:now/w)
+        description: Average rate for the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), from hourly trends.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 48a409617dd94d878e9bcc9edbaf74c4
+        name: 'Interface {#IFLABEL}: WAN download peak, previous week'
+        type: CALCULATED
+        key: net.if.wan.in.peak.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendmax(//net.if.in[{#IFNAME}],1w:now/w)
+        description: Highest 3-minute average rate in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time).
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: dd7c5b273bb24565ab890a7844ca56ca
+        name: 'Interface {#IFLABEL}: WAN download 95th percentile, previous week'
+        type: CALCULATED
+        key: net.if.wan.in.p95.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: percentile(//net.if.in[{#IFNAME}],1w:now/w,95)
+        description: 95th percentile of 3-minute samples in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time).
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 63bbf3a5507346908dd9033e694796d2
+        name: 'Interface {#IFLABEL}: WAN uploaded, previous hour'
+        type: CALCULATED
+        key: net.if.wan.out.bytes.hour[{#IFNAME}]
+        delay: 1h
+        history: 35d
+        trends: 400d
+        value_type: FLOAT
+        units: B
+        params: avg(//net.if.out[{#IFNAME}],1h:now/h)*3600/8
+        description: Bytes for the previous full clock hour (average rate x 3600 / 8). Feeds the monthly total. Do not use Execute now on this item.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+      - uuid: d1f4c74150254d8ba562abd1dcc56f95
+        name: 'Interface {#IFLABEL}: WAN uploaded, previous month'
+        type: CALCULATED
+        key: net.if.wan.out.bytes.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: B
+        params: trendsum(//net.if.wan.out.bytes.hour[{#IFNAME}],1M:now/M)
+        description: Total bytes for the previous calendar month (sum of hourly totals). Zabbix shows B with 1024-based prefixes.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: f29b21f23cec475c8b1eb09ef4d39ee5
+        name: 'Interface {#IFLABEL}: WAN upload average, previous month'
+        type: CALCULATED
+        key: net.if.wan.out.avg.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendavg(//net.if.out[{#IFNAME}],1M:now/M)
+        description: Average rate for the previous calendar month, from hourly trends.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: b1cc956aefa641f483150b097bb2f2a2
+        name: 'Interface {#IFLABEL}: WAN upload peak, previous month'
+        type: CALCULATED
+        key: net.if.wan.out.peak.month[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendmax(//net.if.out[{#IFNAME}],1M:now/M)
+        description: Highest 3-minute average rate in the previous calendar month.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: ea616375b6f241c38131bdfc2753daee
+        name: 'Interface {#IFLABEL}: WAN upload 95th percentile, last 30 days'
+        type: CALCULATED
+        key: net.if.wan.out.p95[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: percentile(//net.if.out[{#IFNAME}],30d:now/d,95)
+        description: 95th percentile of 3-minute samples over the 30 days ending at midnight. History functions cannot align to calendar months, so this is a rolling 30-day window.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: monthly
+      - uuid: 816fb9dfe57542379b1cf97e62f7d028
+        name: 'Interface {#IFLABEL}: WAN uploaded, previous week'
+        type: CALCULATED
+        key: net.if.wan.out.bytes.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: B
+        params: trendsum(//net.if.wan.out.bytes.hour[{#IFNAME}],1w:now/w)
+        description: Total bytes for the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), summed from the hourly totals. Zabbix shows B with 1024-based prefixes.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 4daef0291bf14f519928a3e3e7d5f89b
+        name: 'Interface {#IFLABEL}: WAN upload average, previous week'
+        type: CALCULATED
+        key: net.if.wan.out.avg.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendavg(//net.if.out[{#IFNAME}],1w:now/w)
+        description: Average rate for the previous week (Monday 00:00 to Monday 00:00, Zabbix server time), from hourly trends.
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 44d1e566520d4c55833990eddf4415f9
+        name: 'Interface {#IFLABEL}: WAN upload peak, previous week'
+        type: CALCULATED
+        key: net.if.wan.out.peak.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: trendmax(//net.if.out[{#IFNAME}],1w:now/w)
+        description: Highest 3-minute average rate in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time).
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      - uuid: 61eb46a20f144306a1c28c5dd75c2bd1
+        name: 'Interface {#IFLABEL}: WAN upload 95th percentile, previous week'
+        type: CALCULATED
+        key: net.if.wan.out.p95.week[{#IFNAME}]
+        delay: 1h
+        history: 400d
+        trends: '0'
+        value_type: FLOAT
+        units: bps
+        params: percentile(//net.if.out[{#IFNAME}],1w:now/w,95)
+        description: 95th percentile of 3-minute samples in the previous week (Monday 00:00 to Monday 00:00, Zabbix server time).
+        discover: NO_DISCOVER
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: role
+          value: wan
+        - tag: report
+          value: weekly
+      trigger_prototypes:
+      - uuid: 5111bbedbb2b40e5819ee9b40ffc94b0
+        expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.DOWN.TIME})>=2'
+        name: 'Interface {#IFLABEL}: Link down'
+        opdata: 'State: {ITEM.LASTVALUE3}'
+        priority: AVERAGE
+        description: Admin-up interface has been down for {$NET.IF.DOWN.TIME}. Set {$NET.IF.CONTROL:"<ifname>"}=0 on the host to silence an unused port.
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: availability
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: bc1ecc8665d34164955f4688c001c0a4
+        expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})>=2 and max(/Sophos XGS Firewall SNMP/net.if.parent.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})=1'
+        name: 'VLAN {#IFLABEL}: Link down (parent {#IFPARENT.LABEL} is up)'
+        opdata: 'State: {ITEM.LASTVALUE3}, parent: {ITEM.LASTVALUE4}'
+        priority: AVERAGE
+        description: Fires only while the parent interface {#IFPARENT} has stayed up. If the parent is down, only the parent alert fires.
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: availability
+        - tag: interface
+          value: '{#IFNAME}'
+        - tag: parent
+          value: '{#IFPARENT}'
+      - uuid: b533704befef449b8015adefeec62d50
+        expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1 and (min(/Sophos XGS Firewall SNMP/net.if.in.errors[{#IFNAME}],5m)>{$NET.IF.ERRORS.WARN:"{#IFNAME}"} or min(/Sophos XGS Firewall SNMP/net.if.out.errors[{#IFNAME}],5m)>{$NET.IF.ERRORS.WARN:"{#IFNAME}"})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])<>1 or (max(/Sophos XGS Firewall SNMP/net.if.in.errors[{#IFNAME}],5m)<{$NET.IF.ERRORS.WARN:"{#IFNAME}"}*0.8 and max(/Sophos XGS Firewall SNMP/net.if.out.errors[{#IFNAME}],5m)<{$NET.IF.ERRORS.WARN:"{#IFNAME}"}*0.8)
+        name: 'Interface {#IFLABEL}: High error rate (over {$NET.IF.ERRORS.WARN:"{#IFNAME}"}/s for 5m)'
+        opdata: 'In: {ITEM.LASTVALUE2}, out: {ITEM.LASTVALUE3}'
+        priority: WARNING
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: performance
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: a636374f51194b38bdcf366e686c7c79
+        expression: change(/Sophos XGS Firewall SNMP/net.if.speed[{#IFNAME}])<0 and last(/Sophos XGS Firewall SNMP/net.if.speed[{#IFNAME}])>0 and last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: change(/Sophos XGS Firewall SNMP/net.if.speed[{#IFNAME}])>0 or last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])<>1
+        name: 'Interface {#IFLABEL}: Ethernet has changed to lower speed'
+        opdata: 'Speed: {ITEM.LASTVALUE1}'
+        priority: INFO
+        description: Possible auto-negotiation or cabling issue. Acknowledge to close.
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: performance
+        - tag: interface
+          value: '{#IFNAME}'
+      graph_prototypes:
+      - uuid: 9a90213df83e4efaa1e98c889bfa2914
+        name: 'Interface {#IFLABEL}: Network traffic'
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.in[{#IFNAME}]
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: 2774A4
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.out[{#IFNAME}]
+      - uuid: b7d912a37aab40a7bb65ccf66fe3b154
+        name: 'Interface {#IFLABEL}: WAN data per hour'
+        discover: NO_DISCOVER
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.wan.in.bytes.hour[{#IFNAME}]
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: 2774A4
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.wan.out.bytes.hour[{#IFNAME}]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |
+          // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+          // Used by both interface discovery rules.
+          // 1. Adds {#IFPARENT}, {#IFROLE} and {#IFVLAN} so VLAN sub-interfaces (Port2.10)
+          //    can be tied to their physical parent (Port2).
+          // 2. When {$SFOS.API.URL} and {$SFOS.API.KEY} are set on the host, reads the
+          //    interface names assigned on the firewall from the SFOS v23 REST API and
+          //    adds {#IFLABEL}, {#IFPARENT.LABEL} and {#IFZONE}. Item keys stay on the
+          //    hardware name, so renaming a port on the firewall never breaks history.
+          var API_URL = '{$SFOS.API.URL}';
+          var API_KEY = '{$SFOS.API.KEY}';
+
+          function configured(v) {
+              return v.length > 0 && v.indexOf('{$') !== 0;
+          }
+
+          function apiInterfaces() {
+              var base = API_URL.replace(/\/+$/, '') + '/api/firewall-config/v1/network/interfaces/network-interfaces';
+              var req = new HttpRequest();
+              req.addHeader('Accept: application/json');
+              req.addHeader('Authorization: Bearer ' + API_KEY);
+              var all = [];
+              for (var page = 1; page <= 20; page++) {
+                  var body;
+                  try {
+                      body = req.get(base + '?page=' + page + '&pageSize=100');
+                  } catch (e) {
+                      throw 'Sophos REST API unreachable at ' + API_URL + ': ' + e;
+                  }
+                  var status = req.getStatus();
+                  if (status !== 200) {
+                      throw 'Sophos REST API returned HTTP ' + status + ' from ' + API_URL +
+                          (status === 401 ? ' (API key wrong or expired)' : '') +
+                          (status === 403 ? ' (poller IP not allowed under Administration > API access, or admin profile lacks Network read access)' : '') +
+                          (status === 404 ? ' (REST API needs SFOS v23 or later)' : '');
+                  }
+                  var data;
+                  try {
+                      data = JSON.parse(body);
+                  } catch (e) {
+                      throw 'Sophos REST API returned a response that is not JSON';
+                  }
+                  var items = Array.isArray(data) ? data : (data.items || []);
+                  for (var i = 0; i < items.length; i++) {
+                      all.push(items[i]);
+                  }
+                  var size = (data.pages && data.pages.size > 0) ? data.pages.size : 100;
+                  if (Array.isArray(data) || items.length < size) {
+                      return all;
+                  }
+              }
+              return all;
+          }
+
+          function nameMap(list) {
+              var map = {}, src = {};
+              for (var i = 0; i < list.length; i++) {
+                  var it = list[i] || {};
+                  var hw = String(it.hardwareName || '');
+                  var type = String(it.type || '');
+                  if (type === 'vlan' && hw.indexOf('.') < 0) {
+                      var vid = it.vlanId || it.vlanID || (it.vlan && it.vlan.id);
+                      if (!vid) { continue; }
+                      hw = hw + '.' + vid;
+                  }
+                  if (!hw) { continue; }
+                  // a VLAN entry must never relabel its physical parent
+                  if (map[hw] && src[hw] !== 'vlan' && type === 'vlan') { continue; }
+                  map[hw] = {
+                      name: String(it.name || '').replace(/^\s+|\s+$/g, ''),
+                      zone: String((it.zone && it.zone.name) || 'none')
+                  };
+                  src[hw] = type;
+              }
+              return map;
+          }
+
+          function label(ifname, map, alias) {
+              var shown = (map[ifname] && map[ifname].name) || String(alias || '').replace(/^\s+|\s+$/g, '');
+              return (shown && shown !== ifname) ? shown + ' (' + ifname + ')' : ifname;
+          }
+
+          var raw = JSON.parse(value);
+          var rows = Array.isArray(raw) ? raw : (raw.data || []);
+          var map = {};
+          if (configured(API_URL) && configured(API_KEY)) {
+              map = nameMap(apiInterfaces());
+          }
+          for (var r = 0; r < rows.length; r++) {
+              var name = String(rows[r]['{#IFNAME}'] || rows[r]['{#IFDESCR}'] || '');
+              var m = name.match(/^(.+)\.(\d+)$/);
+              var parent = m ? m[1] : name;
+              rows[r]['{#IFPARENT}'] = parent;
+              rows[r]['{#IFVLAN}'] = m ? m[2] : '';
+              rows[r]['{#IFROLE}'] = m ? 'vlan' : 'port';
+              rows[r]['{#IFLABEL}'] = label(name, map, rows[r]['{#IFALIAS}']);
+              rows[r]['{#IFPARENT.LABEL}'] = label(parent, map, '');
+              rows[r]['{#IFZONE}'] = map[name] ? map[name].zone : '';
+          }
+          return JSON.stringify(rows);
+      overrides:
+      - name: 'Physical, LAG and bridge interfaces: no parent check'
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#IFROLE}'
+            value: ^port$
+            formulaid: A
+        operations:
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: Parent link status
+          discover: NO_DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: is up)
+          discover: NO_DISCOVER
+      - name: 'VLAN sub-interfaces: use parent-aware trigger only'
+        step: '2'
+        filter:
+          conditions:
+          - macro: '{#IFROLE}'
+            value: ^vlan$
+            formulaid: A
+        operations:
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: REGEXP
+          value: '^Interface .*: Link down$'
+          discover: NO_DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: lower speed
+          discover: NO_DISCOVER
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: ': Speed'
+          discover: NO_DISCOVER
+      - name: 'WAN interfaces (by name or by zone): usage items, 35d history, High link alerts'
+        step: '3'
+        filter:
+          evaltype: OR
+          conditions:
+          - macro: '{#IFNAME}'
+            value: '{$NET.IF.WAN.MATCHES}'
+            formulaid: A
+          - macro: '{#IFZONE}'
+            value: '{$NET.IF.WAN.ZONE.MATCHES}'
+            formulaid: B
+        operations:
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: ': WAN '
+          discover: DISCOVER
+        - operationobject: ITEM_PROTOTYPE
+          operator: REGEXP
+          value: ': Bits (received|sent)$'
+          history: 35d
+          tags:
+          - tag: role
+            value: wan
+        - operationobject: GRAPH_PROTOTYPE
+          operator: LIKE
+          value: ': WAN '
+          discover: DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: Link down
+          severity: HIGH
+          tags:
+          - tag: role
+            value: wan
+    - uuid: 0a2cf566fece47479ca2be4e4443c953
+      name: Interface zones discovery (REST API)
+      type: DEPENDENT
+      key: sfos.zone.discovery
+      delay: '0'
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#IFTYPE}'
+          value: '{$SFOS.ZONE.IFTYPE.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: A
+        - macro: '{#IFENABLED}'
+          value: ^1$
+          formulaid: B
+      lifetime: 7d
+      description: Enabled interfaces as listed by the SFOS v23 REST API poll, named as on the firewall. Needs only {$SFOS.API.KEY}. If the API fails, this rule keeps its items until the API answers again.
+      item_prototypes:
+      - uuid: a8be74f4d24a4a92875355c622653edd
+        name: 'Interface {#IFLABEL}: Zone'
+        type: DEPENDENT
+        key: sfos.zone[{#IFNAME}]
+        delay: '0'
+        history: 365d
+        trends: '0'
+        value_type: CHAR
+        description: Zone assigned to this interface on the firewall, read from the REST API. "none" = no zone.
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.zones['{#IFNAME}']
+          error_handler: DISCARD_VALUE
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
+        master_item:
+          key: sfos.api.interfaces
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFNAME}'
+        trigger_prototypes:
+        - uuid: 89426061ab4d42ee83cd3776464acbb3
+          expression: last(/Sophos XGS Firewall SNMP/sfos.zone[{#IFNAME}],#1)<>last(/Sophos XGS Firewall SNMP/sfos.zone[{#IFNAME}],#2)
+          recovery_mode: NONE
+          name: 'Interface {#IFLABEL}: Zone changed (now {ITEM.VALUE})'
+          opdata: 'Zone: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          type: MULTIPLE
+          description: The zone assigned to this interface on the firewall changed. Confirm the change was planned; a port moved into WAN or DMZ changes which firewall rules apply to it. The previous zone is in the item history. Acknowledge and close manually.
+          manual_close: 'YES'
+          tags:
+          - tag: scope
+            value: security
+          - tag: interface
+            value: '{#IFNAME}'
+      master_item:
+        key: sfos.api.interfaces
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.interfaces
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
+    - uuid: 96475d0e23424228a124116e2b832a1c
+      name: Tunnel interfaces (xfrm) traffic discovery
+      type: SNMP_AGENT
+      snmp_oid: discovery[{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18]
+      key: net.if.xfrm.discovery
+      delay: 1h
+      filter:
+        conditions:
+        - macro: '{#IFNAME}'
+          value: '{$NET.IF.XFRM.MATCHES}'
+          formulaid: A
+      lifetime: 1d
+      description: 'Traffic graphs only for route-based VPN xfrm interfaces. No alerting here: tunnel up/down comes from the named VPN discovery. With {$SFOS.API.URL} and {$SFOS.API.KEY} set, xfrm interfaces you renamed on the firewall show that name, e.g. "Tunnel Branch-A (xfrm3)"; if that API call fails, this rule keeps the last names.'
+      item_prototypes:
+      - uuid: 08866ef5fa0b4a1aa20db963731e439c
+        name: 'Tunnel {#IFLABEL}: Bits received'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+        key: net.if.xfrm.in[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        units: bps
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: vpn
+        - tag: interface
+          value: '{#IFNAME}'
+      - uuid: c7a78b365b524199801c08cd07cdea28
+        name: 'Tunnel {#IFLABEL}: Bits sent'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+        key: net.if.xfrm.out[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        units: bps
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        - type: MULTIPLIER
+          parameters:
+          - '8'
+        tags:
+        - tag: component
+          value: vpn
+        - tag: interface
+          value: '{#IFNAME}'
+      graph_prototypes:
+      - uuid: d984d333a3c246a5abb71f4b63ac239b
+        name: 'Tunnel {#IFLABEL}: Traffic'
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: 1A7C11
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.xfrm.in[{#IFNAME}]
+        - sortorder: '1'
+          drawtype: BOLD_LINE
+          color: 2774A4
+          item:
+            host: Sophos XGS Firewall SNMP
+            key: net.if.xfrm.out[{#IFNAME}]
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |
+          // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+          // Used by both interface discovery rules.
+          // 1. Adds {#IFPARENT}, {#IFROLE} and {#IFVLAN} so VLAN sub-interfaces (Port2.10)
+          //    can be tied to their physical parent (Port2).
+          // 2. When {$SFOS.API.URL} and {$SFOS.API.KEY} are set on the host, reads the
+          //    interface names assigned on the firewall from the SFOS v23 REST API and
+          //    adds {#IFLABEL}, {#IFPARENT.LABEL} and {#IFZONE}. Item keys stay on the
+          //    hardware name, so renaming a port on the firewall never breaks history.
+          var API_URL = '{$SFOS.API.URL}';
+          var API_KEY = '{$SFOS.API.KEY}';
+
+          function configured(v) {
+              return v.length > 0 && v.indexOf('{$') !== 0;
+          }
+
+          function apiInterfaces() {
+              var base = API_URL.replace(/\/+$/, '') + '/api/firewall-config/v1/network/interfaces/network-interfaces';
+              var req = new HttpRequest();
+              req.addHeader('Accept: application/json');
+              req.addHeader('Authorization: Bearer ' + API_KEY);
+              var all = [];
+              for (var page = 1; page <= 20; page++) {
+                  var body;
+                  try {
+                      body = req.get(base + '?page=' + page + '&pageSize=100');
+                  } catch (e) {
+                      throw 'Sophos REST API unreachable at ' + API_URL + ': ' + e;
+                  }
+                  var status = req.getStatus();
+                  if (status !== 200) {
+                      throw 'Sophos REST API returned HTTP ' + status + ' from ' + API_URL +
+                          (status === 401 ? ' (API key wrong or expired)' : '') +
+                          (status === 403 ? ' (poller IP not allowed under Administration > API access, or admin profile lacks Network read access)' : '') +
+                          (status === 404 ? ' (REST API needs SFOS v23 or later)' : '');
+                  }
+                  var data;
+                  try {
+                      data = JSON.parse(body);
+                  } catch (e) {
+                      throw 'Sophos REST API returned a response that is not JSON';
+                  }
+                  var items = Array.isArray(data) ? data : (data.items || []);
+                  for (var i = 0; i < items.length; i++) {
+                      all.push(items[i]);
+                  }
+                  var size = (data.pages && data.pages.size > 0) ? data.pages.size : 100;
+                  if (Array.isArray(data) || items.length < size) {
+                      return all;
+                  }
+              }
+              return all;
+          }
+
+          function nameMap(list) {
+              var map = {}, src = {};
+              for (var i = 0; i < list.length; i++) {
+                  var it = list[i] || {};
+                  var hw = String(it.hardwareName || '');
+                  var type = String(it.type || '');
+                  if (type === 'vlan' && hw.indexOf('.') < 0) {
+                      var vid = it.vlanId || it.vlanID || (it.vlan && it.vlan.id);
+                      if (!vid) { continue; }
+                      hw = hw + '.' + vid;
+                  }
+                  if (!hw) { continue; }
+                  // a VLAN entry must never relabel its physical parent
+                  if (map[hw] && src[hw] !== 'vlan' && type === 'vlan') { continue; }
+                  map[hw] = {
+                      name: String(it.name || '').replace(/^\s+|\s+$/g, ''),
+                      zone: String((it.zone && it.zone.name) || 'none')
+                  };
+                  src[hw] = type;
+              }
+              return map;
+          }
+
+          function label(ifname, map, alias) {
+              var shown = (map[ifname] && map[ifname].name) || String(alias || '').replace(/^\s+|\s+$/g, '');
+              return (shown && shown !== ifname) ? shown + ' (' + ifname + ')' : ifname;
+          }
+
+          var raw = JSON.parse(value);
+          var rows = Array.isArray(raw) ? raw : (raw.data || []);
+          var map = {};
+          if (configured(API_URL) && configured(API_KEY)) {
+              map = nameMap(apiInterfaces());
+          }
+          for (var r = 0; r < rows.length; r++) {
+              var name = String(rows[r]['{#IFNAME}'] || rows[r]['{#IFDESCR}'] || '');
+              var m = name.match(/^(.+)\.(\d+)$/);
+              var parent = m ? m[1] : name;
+              rows[r]['{#IFPARENT}'] = parent;
+              rows[r]['{#IFVLAN}'] = m ? m[2] : '';
+              rows[r]['{#IFROLE}'] = m ? 'vlan' : 'port';
+              rows[r]['{#IFLABEL}'] = label(name, map, rows[r]['{#IFALIAS}']);
+              rows[r]['{#IFPARENT.LABEL}'] = label(parent, map, '');
+              rows[r]['{#IFZONE}'] = map[name] ? map[name].zone : '';
+          }
+          return JSON.stringify(rows);
+    - uuid: d8ca4bfe510c4cb39c21d9ceb327a236
+      name: IPsec VPN connections discovery
+      type: SNMP_AGENT
+      snmp_oid: discovery[{#VPN.NAME},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.2,{#VPN.MODE},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.5,{#VPN.TYPE},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.6,{#VPN.LOCALGW},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.7,{#VPN.ACTIVATED},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10]
+      key: sfos.vpn.discovery
+      delay: 30m
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#VPN.TYPE}'
+          value: '{$SFOS.VPN.TYPE.MATCHES}'
+          formulaid: A
+        - macro: '{#VPN.ACTIVATED}'
+          value: ^1$
+          formulaid: B
+        - macro: '{#VPN.NAME}'
+          value: '{$SFOS.VPN.NAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: C
+      lifetime: 7d
+      description: SFOS-FIREWALL-MIB sfosIPSecVpnTunnelTable. Activated site-to-site and route-based (tunnel-interface) connections only.
+      item_prototypes:
+      - uuid: faaabb57d8524da3a114cc7ee6f117ce
+        name: 'VPN {#VPN.NAME}: Connection status'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.9.{#SNMPINDEX}
+        key: sfos.vpn.status["{#VPN.NAME}"]
+        history: 7d
+        trends: '0'
+        description: 'sfosIPSecVpnConnStatus. Local gateway: {#VPN.LOCALGW}. Type: {#VPN.TYPE}.'
+        valuemap:
+          name: SFOS VPN connection status
+        tags:
+        - tag: component
+          value: vpn
+        - tag: vpn
+          value: '{#VPN.NAME}'
+        trigger_prototypes:
+        - uuid: 6078b849606c4850ae5bbf329aa704a6
+          expression: '{$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and min(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.PARTIAL.TIME})=2'
+          name: 'VPN {#VPN.NAME}: Tunnel partially active for {$SFOS.VPN.PARTIAL.TIME}'
+          priority: WARNING
+          description: Some child SAs of this connection are not established.
+          dependencies:
+          - name: No SNMP data collection
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          tags:
+          - tag: scope
+            value: availability
+          - tag: vpn
+            value: '{#VPN.NAME}'
+      - uuid: 58a79b67ec01482ab6c9499e5490abd9
+        name: 'VPN {#VPN.NAME}: Activation status'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10.{#SNMPINDEX}
+        key: sfos.vpn.activated["{#VPN.NAME}"]
+        delay: 5m
+        history: 7d
+        trends: '0'
+        valuemap:
+          name: SFOS VPN activation status
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: vpn
+        - tag: vpn
+          value: '{#VPN.NAME}'
+      - uuid: ff4e5015dad646caab5d804d0b8675d8
+        name: 'VPN {#VPN.NAME}: Local gateway interface status ({#VPN.PARENT})'
+        type: CALCULATED
+        key: sfos.vpn.parent.status["{#VPN.NAME}"]
+        delay: 30s
+        history: 7d
+        trends: '0'
+        params: last(//net.if.status[{#VPN.PARENT}])
+        description: Operational status of the interface this tunnel listens on, read from the interface discovery. Shows Not supported if {#VPN.PARENT} is not a discovered interface.
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        tags:
+        - tag: component
+          value: vpn
+        - tag: vpn
+          value: '{#VPN.NAME}'
+      trigger_prototypes:
+      - uuid: 05ea29ea3cb74ffe9ea0e8fec698dd4b
+        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=1 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and max(/Sophos XGS Firewall SNMP/sfos.vpn.parent.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=1'
+        name: 'VPN {#VPN.NAME}: Tunnel down (gateway {#VPN.PARENT} is up)'
+        priority: AVERAGE
+        description: Tunnel inactive for {$SFOS.VPN.DOWN.TIME} while its local gateway interface {#VPN.PARENT} stayed up. If {#VPN.PARENT} goes down, only that interface alert fires.
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: availability
+        - tag: vpn
+          value: '{#VPN.NAME}'
+        - tag: parent
+          value: '{#VPN.PARENT}'
+      - uuid: 5fe9f47cdf184972b2c63968a76816b9
+        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=0 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0'
+        name: 'VPN {#VPN.NAME}: Tunnel down (no gateway check)'
+        priority: AVERAGE
+        description: Fallback used when {$SFOS.VPN.PARENT.CHECK} is 0, for tunnels whose local gateway does not map to a discovered interface.
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: availability
+        - tag: vpn
+          value: '{#VPN.NAME}'
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |
+          // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+          // Derives {#VPN.PARENT} (the interface name the tunnel listens on) from
+          // sfosIPSecVpnLocalgwPort, e.g. "Port2" or "Port2 - 203.0.113.10" -> "Port2".
+          var raw = JSON.parse(value);
+          var rows = Array.isArray(raw) ? raw : (raw.data || []);
+          for (var i = 0; i < rows.length; i++) {
+              var gw = String(rows[i]['{#VPN.LOCALGW}'] || '').replace(/^\s+|\s+$/g, '');
+              var m = gw.match(/^([A-Za-z][A-Za-z0-9_.:\-]*)/);
+              rows[i]['{#VPN.PARENT}'] = m ? m[1] : 'UNMAPPED';
+          }
+          return JSON.stringify(rows);
+    - uuid: 22d253a1499d43fcb1a96811696b7d17
+      name: Hardware sensors discovery (SFOS v22+)
+      type: SNMP_AGENT
+      snmp_oid: discovery[{#HW.VALUE},1.3.6.1.4.1.2604.5.1.9]
+      key: sfos.hw.discovery
+      delay: 1h
+      lifetime: 7d
+      description: 'sfosXGSystemHealth: CPU/NPU temperature, fans, power supplies and PoE ports, depending on XGS model. Needs SFOS 22.0 GA Build 411 or later (earlier builds return values as strings). Virtual and cloud firewalls return nothing here.'
+      item_prototypes:
+      - uuid: 0145ee40093b46b49c2c5149f18da447
+        name: 'Temperature: {#HW.NAME}'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+        key: sfos.hw.temp[{#HW.ID}]
+        delay: 3m
+        history: 30d
+        value_type: FLOAT
+        units: °C
+        description: sfosCPUTemperature / sfosNPUTemperature, reported in tenths of a degree Celsius.
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.1'
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+        trigger_prototypes:
+        - uuid: e2e63df58f774832954a0c404b91ace4
+          expression: min(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],{$SFOS.TEMP.TIME})>{$SFOS.TEMP.CRIT:"{#HW.NAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],5m)<{$SFOS.TEMP.CRIT:"{#HW.NAME}"}-3
+          name: 'Temperature: {#HW.NAME} above {$SFOS.TEMP.CRIT:"{#HW.NAME}"}°C'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: HIGH
+          dependencies:
+          - name: No SNMP data collection
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          tags:
+          - tag: scope
+            value: hardware
+          - tag: sensor
+            value: '{#HW.NAME}'
+          discover: NO_DISCOVER
+        - uuid: 41ccab074b564dee890786c9ba7857f3
+          expression: min(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],{$SFOS.TEMP.TIME})>{$SFOS.TEMP.WARN:"{#HW.NAME}"}
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: max(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],5m)<{$SFOS.TEMP.WARN:"{#HW.NAME}"}-3
+          name: 'Temperature: {#HW.NAME} above {$SFOS.TEMP.WARN:"{#HW.NAME}"}°C'
+          opdata: 'Current: {ITEM.LASTVALUE1}'
+          priority: WARNING
+          description: Defaults are generic. Baseline each model for a few days, then set {$SFOS.TEMP.WARN:"CPU"} / {$SFOS.TEMP.WARN:"NPU"} on the host or template.
+          dependencies:
+          - name: 'Temperature: {#HW.NAME} above {$SFOS.TEMP.CRIT:"{#HW.NAME}"}°C'
+            expression: min(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],{$SFOS.TEMP.TIME})>{$SFOS.TEMP.CRIT:"{#HW.NAME}"}
+            recovery_expression: max(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],5m)<{$SFOS.TEMP.CRIT:"{#HW.NAME}"}-3
+          - name: No SNMP data collection
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          tags:
+          - tag: scope
+            value: hardware
+          - tag: sensor
+            value: '{#HW.NAME}'
+          discover: NO_DISCOVER
+      - uuid: 527e0e4632014b408ef2717923df0d14
+        name: 'Fan speed: {#HW.NAME}'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+        key: sfos.hw.fan[{#HW.ID}]
+        delay: 3m
+        history: 30d
+        units: rpm
+        description: sfosFanSpeed.
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+        trigger_prototypes:
+        - uuid: e7dfa2d81838432eb438662e536b950e
+          expression: '{$SFOS.FAN.CONTROL:"{#HW.NAME}"}=1 and max(/Sophos XGS Firewall SNMP/sfos.hw.fan[{#HW.ID}],5m)=0'
+          name: 'Fan speed: {#HW.NAME} stopped'
+          priority: AVERAGE
+          description: Fan has reported 0 rpm for 5 minutes. Set {$SFOS.FAN.CONTROL:"Fan N"}=0 to silence a fan position that is not fitted.
+          dependencies:
+          - name: No SNMP data collection
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          tags:
+          - tag: scope
+            value: hardware
+          - tag: sensor
+            value: '{#HW.NAME}'
+          discover: NO_DISCOVER
+      - uuid: 42f27438ca834b9daf64e72b6c7d4fd1
+        name: 'Power supply: {#HW.NAME}'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+        key: sfos.hw.psu[{#HW.ID}]
+        history: 30d
+        description: sfosPowerSupplyStatus. XGS 2100 and larger.
+        valuemap:
+          name: SFOS power supply status
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+        trigger_prototypes:
+        - uuid: 73bc617e3022493cae2dd134acf9b012
+          expression: last(/Sophos XGS Firewall SNMP/sfos.hw.psu[{#HW.ID}])=2 and count(/Sophos XGS Firewall SNMP/sfos.hw.psu[{#HW.ID}],7d,"eq","1")>0
+          recovery_mode: RECOVERY_EXPRESSION
+          recovery_expression: last(/Sophos XGS Firewall SNMP/sfos.hw.psu[{#HW.ID}])=1
+          name: 'Power supply: {#HW.NAME} failed'
+          priority: HIGH
+          description: Fires when a supply that was up in the last 7 days reports down. An empty redundant slot that has never been up does not alert.
+          dependencies:
+          - name: No SNMP data collection
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          tags:
+          - tag: scope
+            value: hardware
+          - tag: sensor
+            value: '{#HW.NAME}'
+          discover: NO_DISCOVER
+      - uuid: 231c3a21af004b96b2b6b3a2d70bedf1
+        name: 'PoE {#HW.NAME}: power status'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.3.{#HW.INDEX}
+        key: sfos.hw.poe.enabled[{#HW.ID}]
+        delay: 5m
+        history: 30d
+        valuemap:
+          name: SFOS PoE power status
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+      - uuid: 876a07ecb8bf468ba98c64add4a16551
+        name: 'PoE {#HW.NAME}: power limit'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.4.{#HW.INDEX}
+        key: sfos.hw.poe.limit[{#HW.ID}]
+        delay: 5m
+        history: 30d
+        value_type: FLOAT
+        units: W
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+      - uuid: e79aa17a71de4a2699b7ac7d8750a61b
+        name: 'PoE {#HW.NAME}: power used'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.5.{#HW.INDEX}
+        key: sfos.hw.poe.used[{#HW.ID}]
+        delay: 5m
+        history: 30d
+        value_type: FLOAT
+        units: W
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+      - uuid: 724aa7d0dc2a4d2eaedd4637053d5b7d
+        name: 'PoE {#HW.NAME}: voltage'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.6.{#HW.INDEX}
+        key: sfos.hw.poe.voltage[{#HW.ID}]
+        delay: 5m
+        history: 30d
+        value_type: FLOAT
+        units: V
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+      - uuid: 493c7bc9375e4008914a813eef6f805e
+        name: 'PoE {#HW.NAME}: current'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.7.{#HW.INDEX}
+        key: sfos.hw.poe.current[{#HW.ID}]
+        delay: 5m
+        history: 30d
+        value_type: FLOAT
+        units: A
+        preprocessing:
+        - type: MULTIPLIER
+          parameters:
+          - '0.001'
+        tags:
+        - tag: component
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+      trigger_prototypes:
+      - uuid: c7aa2da4019c40238d1654bfd77608c5
+        expression: last(/Sophos XGS Firewall SNMP/sfos.hw.poe.enabled[{#HW.ID}])=1 and last(/Sophos XGS Firewall SNMP/sfos.hw.poe.limit[{#HW.ID}])>0 and min(/Sophos XGS Firewall SNMP/sfos.hw.poe.used[{#HW.ID}],5m)>last(/Sophos XGS Firewall SNMP/sfos.hw.poe.limit[{#HW.ID}])*{$SFOS.POE.UTIL.WARN}/100
+        name: 'PoE {#HW.NAME}: power near limit (over {$SFOS.POE.UTIL.WARN}%)'
+        opdata: 'Used: {ITEM.LASTVALUE3}, limit: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+        tags:
+        - tag: scope
+          value: hardware
+        - tag: sensor
+          value: '{#HW.NAME}'
+        discover: NO_DISCOVER
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |
+          // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+          // Walks sfosXGSystemHealth (1.3.6.1.4.1.2604.5.1.9) once and turns the rows into
+          // one entity per sensor, so each model only gets the sensors it actually has.
+          function row(t, id, name, suffix, index) {
+              return {'{#HW.TYPE}': t, '{#HW.ID}': id, '{#HW.NAME}': name, '{#HW.SUFFIX}': suffix, '{#HW.INDEX}': index};
+          }
+          var raw = JSON.parse(value);
+          var rows = Array.isArray(raw) ? raw : (raw.data || []);
+          var out = [], poe = {}, order = [];
+          for (var i = 0; i < rows.length; i++) {
+              var idx = String(rows[i]['{#SNMPINDEX}'] || '');
+              var v = String(rows[i]['{#HW.VALUE}'] || '');
+              var p = idx.split('.');
+              if (idx === '1.0') { out.push(row('temp', 'npu', 'NPU', idx, '')); }
+              else if (idx === '2.0') { out.push(row('temp', 'cpu', 'CPU', idx, '')); }
+              else if (p.length === 4 && p[0] === '3' && p[1] === '1' && p[2] === '2') { out.push(row('fan', 'fan' + p[3], 'Fan ' + p[3], idx, p[3])); }
+              else if (p.length === 4 && p[0] === '4' && p[1] === '1' && p[2] === '2') { out.push(row('psu', 'psu' + p[3], 'PSU ' + p[3], idx, p[3])); }
+              else if (p.length === 4 && p[0] === '5' && p[1] === '1') {
+                  if (!(p[3] in poe)) { poe[p[3]] = ''; order.push(p[3]); }
+                  if (p[2] === '2') { poe[p[3]] = v.replace(/^"|"$/g, ''); }
+              }
+          }
+          for (var j = 0; j < order.length; j++) {
+              var n = order[j];
+              out.push(row('poe', 'poe' + n, poe[n] || ('PoE ' + n), '', n));
+          }
+          return JSON.stringify(out);
+      overrides:
+      - name: 'Hardware: temp sensors'
+        step: '1'
+        filter:
+          conditions:
+          - macro: '{#HW.TYPE}'
+            value: ^temp$
+            formulaid: A
+        operations:
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: 'Temperature:'
+          discover: DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: 'Temperature:'
+          discover: DISCOVER
+      - name: 'Hardware: fan sensors'
+        step: '2'
+        filter:
+          conditions:
+          - macro: '{#HW.TYPE}'
+            value: ^fan$
+            formulaid: A
+        operations:
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: 'Fan speed:'
+          discover: DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: 'Fan speed:'
+          discover: DISCOVER
+      - name: 'Hardware: psu sensors'
+        step: '3'
+        filter:
+          conditions:
+          - macro: '{#HW.TYPE}'
+            value: ^psu$
+            formulaid: A
+        operations:
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: 'Power supply:'
+          discover: DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: 'Power supply:'
+          discover: DISCOVER
+      - name: 'Hardware: poe sensors'
+        step: '4'
+        filter:
+          conditions:
+          - macro: '{#HW.TYPE}'
+            value: ^poe$
+            formulaid: A
+        operations:
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: 'PoE '
+          discover: DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: LIKE
+          value: 'PoE '
+          discover: DISCOVER
+    macros:
+    - macro: '{$CPU.UTIL.CRIT}'
+      value: '90'
+    - macro: '{$NET.IF.CHILD.DOWN.TIME}'
+      value: 3m
+      description: How long a VLAN must be down (with parent up) before alerting. Keep longer than {$NET.IF.DOWN.TIME}.
+    - macro: '{$NET.IF.CONTROL}'
+      value: '1'
+      description: Set to 0 with context, e.g. {$NET.IF.CONTROL:"Port7"}=0, to silence link alerts for one interface.
+    - macro: '{$NET.IF.DOWN.TIME}'
+      value: 2m
+      description: How long a port must be down before alerting.
+    - macro: '{$NET.IF.ERRORS.WARN}'
+      value: '2'
+      description: Errors per second threshold.
+    - macro: '{$NET.IF.IFADMINSTATUS.MATCHES}'
+      value: ^1$
+      description: Discover admin-up interfaces only.
+    - macro: '{$NET.IF.IFNAME.MATCHES}'
+      value: ^.+$
+    - macro: '{$NET.IF.IFNAME.NOT_MATCHES}'
+      value: ^(lo|xfrm[0-9]+|ipsec[0-9]+|tun[0-9]+|gre[0-9]+|gretap[0-9]+|erspan[0-9]+|sit[0-9]+|ip6tnl[0-9]+|ip6gre[0-9]+|ip_vti[0-9]+|ip6_vti[0-9]+|dummy[0-9]+|ifb[0-9]+|teql[0-9]+|imq[0-9]+|mv-[a-z0-9]+|mvmgmt[0-9]+|pport_[a-z0-9_]+|spq)$
+      description: Loopback, xfrm tunnel, kernel virtual and XGS switch-chip interfaces (mv-pcimux0, mvmgmt0, pport_*, spq).
+    - macro: '{$NET.IF.IFOPERSTATUS.NOT_MATCHES}'
+      value: ^6$
+      description: Ignore notPresent(6).
+    - macro: '{$NET.IF.WAN.MATCHES}'
+      value: ^$
+      description: Set on each host to the WAN port names, e.g. ^(Port2|Port3)$. Default matches nothing, so no WAN usage items are created until you set it.
+    - macro: '{$NET.IF.WAN.ZONE.MATCHES}'
+      value: ^WAN$
+      description: With the REST API on, interfaces in a zone matching this regex are treated as WAN. Set to ^$ to use names only.
+    - macro: '{$NET.IF.XFRM.MATCHES}'
+      value: ^xfrm[0-9]+$
+    - macro: '{$SFOS.API.INTERVAL}'
+      value: 5m
+      description: How often the REST API is polled for interface zones and API health.
+    - macro: '{$SFOS.API.KEY}'
+      value: ''
+      description: SFOS v23 REST API key (read-only admin). Set on each host as Secret text. Empty = REST API features off.
+    - macro: '{$SFOS.API.PORT}'
+      value: '4444'
+      description: Firewall web admin port for the REST API poll. The address comes from the host interface.
+    - macro: '{$SFOS.API.URL}'
+      value: ''
+      description: Optional. Only needed for interface names on SNMP items (including xfrm tunnels) and WAN-by-zone, because discovery rules cannot see the host address. e.g. https://172.16.1.4:4444. Also overrides the address the API poll uses.
+    - macro: '{$SFOS.DISK.PUSED.MAX}'
+      value: '85'
+    - macro: '{$SFOS.FAN.CONTROL}'
+      value: '1'
+      description: Set to 0 with context, e.g. {$SFOS.FAN.CONTROL:"Fan 2"}=0, for a fan position that is not fitted.
+    - macro: '{$SFOS.MEMORY.PUSED.MAX}'
+      value: '90'
+    - macro: '{$SFOS.POE.UTIL.WARN}'
+      value: '90'
+      description: Warn when a PoE port uses more than this percent of its configured limit.
+    - macro: '{$SFOS.SWAP.PUSED.MAX}'
+      value: '80'
+    - macro: '{$SFOS.TEMP.CRIT}'
+      value: '95'
+      description: Generic default. Baseline per model and override with context, e.g. {$SFOS.TEMP.CRIT:"NPU"}.
+    - macro: '{$SFOS.TEMP.TIME}'
+      value: 10m
+      description: How long a temperature must stay above the threshold.
+    - macro: '{$SFOS.TEMP.WARN}'
+      value: '85'
+      description: Generic default. Baseline per model and override with context, e.g. {$SFOS.TEMP.WARN:"CPU"}.
+    - macro: '{$SFOS.VPN.CONTROL}'
+      value: '1'
+      description: Set to 0 with context, e.g. {$SFOS.VPN.CONTROL:"Branch_A"}=0, to silence one tunnel.
+    - macro: '{$SFOS.VPN.DOWN.TIME}'
+      value: 3m
+    - macro: '{$SFOS.VPN.NAME.NOT_MATCHES}'
+      value: ^$
+      description: Regex of connection names to skip.
+    - macro: '{$SFOS.VPN.PARENT.CHECK}'
+      value: '1'
+      description: 1 = tie tunnel alerts to the local gateway interface. 0 (host or per tunnel with context) = plain tunnel-down alert.
+    - macro: '{$SFOS.VPN.PARTIAL.TIME}'
+      value: 15m
+    - macro: '{$SFOS.VPN.TYPE.MATCHES}'
+      value: ^(2|3)$
+      description: 1=host-to-host, 2=site-to-site, 3=tunnel-interface (route-based).
+    - macro: '{$SFOS.ZONE.IFTYPE.NOT_MATCHES}'
+      value: ^xfrm$
+      description: Interface types (from the REST API) to leave out of zone tracking. xfrm tunnels come and go.
+    - macro: '{$SNMP.TIMEOUT}'
+      value: 5m
+    valuemaps:
+    - uuid: 4bd09f25d5f049249ed9e7a71e0aabd5
+      name: IF-MIB::ifOperStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+      - value: '4'
+        newvalue: unknown
+      - value: '5'
+        newvalue: dormant
+      - value: '6'
+        newvalue: notPresent
+      - value: '7'
+        newvalue: lowerLayerDown
+    - uuid: f0561f1a74b24a8e8a8e7f79dd1b5e68
+      name: IF-MIB::ifAdminStatus
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+      - value: '3'
+        newvalue: testing
+    - uuid: 8a6abb73f68043a3b8157a152c80819b
+      name: SFOS VPN connection status
+      mappings:
+      - value: '0'
+        newvalue: inactive
+      - value: '1'
+        newvalue: active
+      - value: '2'
+        newvalue: partially-active
+    - uuid: 3db700a2c9084ddebce8ea0b7013ecaf
+      name: SFOS VPN activation status
+      mappings:
+      - value: '0'
+        newvalue: inactive
+      - value: '1'
+        newvalue: active
+    - uuid: 430533f239c442358386af09dc7be691
+      name: SFOS HA mode
+      mappings:
+      - value: '0'
+        newvalue: disabled
+      - value: '1'
+        newvalue: enabled
+    - uuid: b3ede4a42e99440caf1a58ef3f9c0c2c
+      name: SFOS HA state
+      mappings:
+      - value: '0'
+        newvalue: notapplicable
+      - value: '1'
+        newvalue: auxiliary
+      - value: '2'
+        newvalue: standAlone
+      - value: '3'
+        newvalue: primary
+      - value: '4'
+        newvalue: faulty
+      - value: '5'
+        newvalue: ready
+    - uuid: bd9aa11489af4d7bb0ea9e8b0257f097
+      name: SFOS service status
+      mappings:
+      - value: '0'
+        newvalue: untouched
+      - value: '1'
+        newvalue: stopped
+      - value: '2'
+        newvalue: initializing
+      - value: '3'
+        newvalue: running
+      - value: '4'
+        newvalue: exiting
+      - value: '5'
+        newvalue: dead
+      - value: '6'
+        newvalue: frozen
+      - value: '7'
+        newvalue: unregistered
+    - uuid: d8c1f073c7e94c7092226af97385ccb8
+      name: zabbix.host.available
+      mappings:
+      - value: '0'
+        newvalue: not available
+      - value: '1'
+        newvalue: available
+      - value: '2'
+        newvalue: unknown
+    - uuid: 402bf2b46bdd422487479bbf933b7d24
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
+    - uuid: 85a99f856d184bca8d6d9c848468b507
+      name: SFOS power supply status
+      mappings:
+      - value: '1'
+        newvalue: up
+      - value: '2'
+        newvalue: down
+    - uuid: a050b180344c4c8b96f56962436d6555
+      name: SFOS PoE power status
+      mappings:
+      - value: '1'
+        newvalue: enabled
+      - value: '2'
+        newvalue: disabled
+    - uuid: 699509a952294e48acebbf15617a05b2
+      name: SFOS REST API status
+      mappings:
+      - value: '0'
+        newvalue: not configured
+      - value: '1'
+        newvalue: unreachable
+      - value: '2'
+        newvalue: invalid response
+      - value: '200'
+        newvalue: OK
+      - value: '400'
+        newvalue: bad request
+      - value: '401'
+        newvalue: unauthorized (key wrong or expired)
+      - value: '403'
+        newvalue: forbidden (source IP or profile)
+      - value: '404'
+        newvalue: not found (needs SFOS v23+)
+      - value: '429'
+        newvalue: rate limited
+      - value: '500'
+        newvalue: firewall error
+      - value: '503'
+        newvalue: service unavailable
+  triggers:
+  - uuid: 17c165ea0596405287e135a6316d7b59
+    expression: last(/Sophos XGS Firewall SNMP/sfos.ha.mode)=1 and last(/Sophos XGS Firewall SNMP/sfos.ha.state)=4
+    name: 'HA: this node is in faulty state'
+    priority: HIGH
+    dependencies:
+    - name: No SNMP data collection
+      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+    tags:
+    - tag: scope
+      value: ha
+  - uuid: b691952ad61d4921bb993eebfaf248f5
+    expression: last(/Sophos XGS Firewall SNMP/sfos.ha.mode)=1 and last(/Sophos XGS Firewall SNMP/sfos.ha.peer.state)=4
+    name: 'HA: peer node is in faulty state'
+    priority: HIGH
+    dependencies:
+    - name: No SNMP data collection
+      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+    tags:
+    - tag: scope
+      value: ha

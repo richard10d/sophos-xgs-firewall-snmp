@@ -1,0 +1,385 @@
+# Sophos XGS Firewall SNMP — Zabbix template
+
+A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
+
+- **File:** `Sophos_XGS_Firewall_SNMP.yaml`, in Zabbix 6.0 export format
+- **Version:** 1.5.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **License:** MIT (see [LICENSE](LICENSE))
+- **Author:** Richard Roderick, 10D Tech
+
+Copyright (c) 2026 Richard Roderick (10D Tech).
+
+## What it does
+
+| When this fails | You get | Suppressed |
+|---|---|---|
+| Firewall unreachable | Unavailable by ICMP ping | Everything else on the host |
+| SNMP stops answering | No SNMP data collection | All SNMP-based alerts |
+| Physical / LAG / bridge port (e.g. Port2) | Interface Port2: Link down | VLANs on Port2 (Port2.10, Port2.20…) |
+| WAN port a tunnel listens on | Interface Port2: Link down | Every IPsec tunnel whose local gateway is Port2 |
+| Tunnel only (peer or Phase 2 issue) | VPN <name>: Tunnel down (gateway Port2 is up) | — |
+
+Other design points:
+
+- Interface items are keyed by **interface name**, not ifIndex. When SFOS adds or removes xfrm interfaces and renumbers ifIndex, history and triggers stay attached to the right port.
+- Only **admin-up** interfaces are discovered. A link alert also checks admin status at alert time, so a port disabled between discovery runs won't alert.
+- **xfrm interfaces are not alerted on.** They get traffic graphs only. Tunnel up/down comes from the SFOS VPN table, by connection name, tied to its local gateway port.
+- Also monitored: CPU, memory, swap, disk, uptime/reboot, firmware change, HA state and failover, and key SFOS services (dead/frozen).
+- **WAN usage reporting:** weekly and monthly GB, average, peak and 95th percentile per WAN port, ready for Zabbix scheduled PDF reports.
+- **Interface names and zones (SFOS v23+):** items can carry the names assigned on the firewall, read from its REST API. WAN ports can be found by zone, and a zone change on any interface raises a Warning.
+- **Hardware (SFOS v22+):** CPU and NPU temperature, fan speed, power supply status and PoE per port. Each firewall only gets the sensors its model has.
+
+How the parent tie works: Zabbix can't make a discovered trigger depend on a trigger from a different discovery rule. So each VLAN and each tunnel gets a small calculated item that reads its parent interface's status. The trigger only fires if that parent stayed up for the whole alert window. You'll see this in the trigger expression, not on the Dependencies tab.
+
+## Requirements
+
+- Zabbix server or proxy **6.0.13 or later**. The file is a 6.0 export; Zabbix 7.0 converts 6.0 exports on import, but this template hasn't been tested on 7.0 yet.
+- Sophos Firewall running SFOS, with the SFOS-FIREWALL-MIB (enterprise OID 1.3.6.1.4.1.2604.5). Hardware sensors need SFOS v22 or later, and the REST API features need v23 or later.
+- Zabbix admin rights, and super admin or equivalent on the Sophos Firewall.
+- fping installed on the server or proxy that polls the firewall (for the ICMP check).
+- SNMPv2c or SNMPv3. Credentials live on the host's SNMP interface, not in the template.
+
+Tested on XGS 116, XGS 126 and XGS 2100 with Zabbix 6.0, over both SNMPv2c and SNMPv3. Older SFOS versions are supported; only the hardware sensors (v22 or later) and the REST API features (v23 or later) need newer firmware. Other models, XG and virtual appliances should work but haven't been tested; confirm with the walks under [Verification](#verification). Virtual and cloud firewalls report no hardware sensors.
+
+## Before you start
+
+1. Export the host's current Zabbix configuration as a backup (Configuration > Hosts > select host > Export).
+2. Have the SNMP credentials ready in your password manager. Don't paste them into tickets or chat.
+
+## Installation
+
+### 1. Sophos Firewall: enable SNMP
+
+Menu names below match recent SFOS releases; confirm them on your firmware. Use SNMPv3 where you can: it authenticates each request and encrypts the traffic. SNMPv2c sends its community string in clear text.
+
+1. **Administration > SNMP**: confirm the SNMP agent is enabled.
+2. Add credentials for the poller, one of:
+   - **SNMPv3:** a user under SNMPv3 users (for example `zabbix-ro`), authentication SHA (or the strongest offered), encryption AES.
+   - **SNMPv2c:** a community named with a random string of 20 or more letters and digits (never `public`), queries over v2c only, traps off.
+   - Either way, allow the Zabbix server or proxy IP only (e.g. 172.16.1.20).
+3. **Administration > Device access**: SNMP must be enabled for the zone the poller lives in (usually LAN). Ping should be allowed too.
+4. If you're moving from v2c to v3, **don't remove the v2c community yet.** Do that after Verification passes.
+
+### 2. Zabbix: configure the host's SNMP interface
+
+**SNMPv2c**
+
+1. Host > **Macros**, add `{$SNMP_COMMUNITY}` = the community string, type **Secret text**.
+2. Host > **Interfaces** > SNMP interface: SNMP version SNMPv2, SNMP community `{$SNMP_COMMUNITY}`, Use bulk requests on.
+
+**SNMPv3**
+
+1. Host > **Macros**, add host-level macros. Set both passphrases to type **Secret text**:
+   - `{$SNMPV3.SECNAME}` = the SNMPv3 user name
+   - `{$SNMPV3.AUTHPASS}` = authentication passphrase (Secret text)
+   - `{$SNMPV3.PRIVPASS}` = privacy passphrase (Secret text)
+2. Host > **Interfaces** > SNMP interface:
+   - SNMP version: SNMPv3
+   - Security name: `{$SNMPV3.SECNAME}`
+   - Security level: authPriv
+   - Authentication protocol: SHA1 (or match what you chose on the firewall)
+   - Authentication passphrase: `{$SNMPV3.AUTHPASS}`
+   - Privacy protocol: AES128
+   - Privacy passphrase: `{$SNMPV3.PRIVPASS}`
+   - Use bulk requests: on
+3. If snmpwalk works but Zabbix reports authentication errors, reload the SNMP cache on whichever process polls the host: `zabbix_server -R snmp_cache_reload` or `zabbix_proxy -R snmp_cache_reload`.
+
+### 3. Import the template
+
+1. Configuration > Templates > **Import** > choose `Sophos_XGS_Firewall_SNMP.yaml`.
+2. Leave the default rules (create new). It lands in *Templates/Network devices*.
+
+### 4. Link it to the host and retire any old template
+
+History in Zabbix belongs to each item. Another template's items use different keys from this one, so their history can't move across. You can keep it readable until it ages out:
+
+1. Host > Templates: link **Sophos XGS Firewall SNMP**.
+2. Remove the old Sophos and interface templates with **Unlink**, not "Unlink and clear". The old items stay on the host with their history.
+3. Stop the leftovers polling and alerting. In the host's Items list, filter to the old items, select them all and click **Disable**. Do the same for the old discovery rules.
+4. Old graphs remain available from each item's History link until the history and trend periods expire, typically 1 year for trends. After that, delete the disabled items.
+   - ⚠️ **Unlink and clear** deletes the old items **and their history** immediately. This cannot be undone.
+5. Wait for discovery (interfaces 1h, VPN 30m, hardware 1h) or run **Execute now** on each discovery rule. Discovered items can take several minutes to appear after Execute now.
+
+### 5. Other firewalls
+
+Repeat steps 1–4 for each firewall. If you moved from v2c to v3, remove the v2c community on each firewall once Verification passes.
+
+## Verification
+
+Run these from the server or proxy that polls the firewall. Replace the IP and placeholders with your values.
+
+```
+# SNMPv3
+snmpwalk -v3 -l authPriv -u <secname> -a SHA -A '<authpass>' -x AES -X '<privpass>' -On 172.16.1.4 <OID>
+# SNMPv2c
+snmpwalk -v2c -c '<community>' -On 172.16.1.4 <OID>
+```
+
+| Check | OID | Expected |
+|---|---|---|
+| Interface names | 1.3.6.1.2.1.31.1.1.1.1 | Port1, Port2, Port2.10, xfrm1… |
+| Tunnel local gateway | 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.7 | An interface name from the row above (e.g. Port2) |
+| Tunnel type | 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.6 | 1 host-to-host, 2 site-to-site, 3 tunnel-interface |
+| Tunnel status | 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.9 | 0 inactive, 1 active, 2 partially active |
+| Service status block | 1.3.6.1.4.1.2604.5.1.3 | Integers 0–7 (3 = running) |
+
+Then in Zabbix:
+
+1. **Latest data**, filter tag `component: vpn`. Every "Local gateway interface status" item should show **up**. If one shows **Not supported**, its gateway text didn't match an interface name. On that host, set `{$SFOS.VPN.PARENT.CHECK:"<tunnel name>"}` = `0` so that tunnel uses the plain tunnel-down alert.
+2. Filter tag `component: network`. VLAN rows should have a "Parent link status" item; physical ports should not.
+3. Confirm the service items show sensible states (3 = running).
+4. Functional test, **in a lab or a maintenance window, with the network owner's approval**: unplug a WAN that carries a test tunnel. Expect exactly one problem ("Interface PortX: Link down"). Plug it back in and confirm it resolves, and that the tunnel alert doesn't fire once the tunnel re-establishes.
+
+## Upgrading to a newer version
+
+Updating the template in place keeps all history. Item keys don't change between versions, and every element has a fixed ID (UUID).
+
+1. Check the Zabbix version at the bottom of any page. It must be **6.0.13 or later**; earlier 6.0 builds can fail to match existing items on import.
+2. Back up the current template: Configuration > Templates, tick it, **Export**.
+3. Import the new file with **Create new** and **Update existing** ticked, and **Delete missing** unticked.
+4. Check the preview screen before you click Import:
+    - Good: existing items listed as unchanged (grey) or updated, and new items in green.
+    - Stop and cancel: an existing item shown as removed (red) and the same key added again (green). That would replace the item and lose its history.
+
+Version 1.5.1 renamed the template. Zabbix matches templates by UUID before name, so importing it over an earlier version renames the existing template in place and keeps its history. Update anything that refers to the template by its old name, such as API scripts.
+
+## Rollback
+
+1. Re-link the old template on the host (or re-import the host export from *Before you start*, step 1).
+2. Unlink this template.
+3. If SNMPv3 is the problem, set the host interface back to SNMPv2c. The community is still active on the firewall if you left it in step 1.4.
+4. History removed by "Unlink and clear" cannot be restored.
+
+## Tuning macros
+
+Set these on the host to override. Context macros scope to one interface or tunnel.
+
+| Macro | Default | Purpose |
+|---|---|---|
+| `{$NET.IF.CONTROL:"Port7"}` | 1 | 0 silences link alerts for an unused but admin-up port |
+| `{$NET.IF.DOWN.TIME}` | 2m | Port must be down this long |
+| `{$NET.IF.CHILD.DOWN.TIME}` | 3m | VLAN window; keep it longer than the port window |
+| `{$SFOS.VPN.CONTROL:"name"}` | 1 | 0 silences one tunnel |
+| `{$SFOS.VPN.PARENT.CHECK}` | 1 | 0 = plain tunnel-down alert (no gateway tie) |
+| `{$SFOS.VPN.DOWN.TIME}` | 3m | Tunnel must be inactive this long |
+| `{$SFOS.VPN.TYPE.MATCHES}` | ^(2\|3)$ | Add 1 to include host-to-host connections |
+| `{$NET.IF.IFNAME.NOT_MATCHES}` | lo, xfrm, kernel tunnels, XGS switch-chip interfaces | Interfaces never discovered for link alerts |
+| `{$SFOS.TEMP.WARN:"CPU"}` / `{$SFOS.TEMP.CRIT:"CPU"}` | 85 / 95 | Temperature thresholds per sensor (CPU or NPU) |
+| `{$SFOS.FAN.CONTROL:"Fan 2"}` | 1 | 0 silences one fan position |
+| `{$SFOS.POE.UTIL.WARN}` | 90 | PoE warning, percent of the port's limit |
+| `{$NET.IF.WAN.MATCHES}` | `^$` (none) | WAN port names on this host, e.g. `^(Port2\|Port3)$`. Turns on WAN usage items |
+| `{$NET.IF.WAN.ZONE.MATCHES}` | `^WAN$` | With the REST API on, interfaces in a matching zone are treated as WAN. `^$` turns zone detection off |
+| `{$SFOS.API.PORT}` | `4444` | Web admin port for the API poll; the address comes from the host's interface |
+| `{$SFOS.API.URL}` | empty | Optional, e.g. `https://172.16.1.4:4444`. Only needed for interface names on SNMP items and WAN-by-zone. Also overrides the poll's address |
+| `{$SFOS.ZONE.IFTYPE.NOT_MATCHES}` | `^xfrm$` | Interface types left out of zone tracking |
+| `{$SFOS.API.KEY}` | empty | REST API key. Secret text, except on Zabbix 6.0 with `{$SFOS.API.URL}` set: Text. Empty = REST API features off |
+| `{$SFOS.API.INTERVAL}` | `5m` | How often the REST API is polled for zones and API health |
+
+## WAN usage reporting
+
+Sophos does not send GUI interface names over SNMP. There are two ways to mark WAN ports:
+
+- **By zone (SFOS v23+):** with the REST API set up (see [Interface names and zones](#interface-names-and-zones-from-the-sophos-rest-api-sfos-v23)), interfaces in the WAN zone are picked up automatically.
+- **By name:** list the WAN ports per host in `{$NET.IF.WAN.MATCHES}`. This works on any firmware and adds to zone detection.
+
+WAN ports then get a weekly and a monthly set of usage items:
+
+| Item (per WAN port) | Weekly (tag `report: weekly`) | Monthly (tag `report: monthly`) | Unit |
+|---|---|---|---|
+| WAN downloaded / uploaded | Previous week | Previous calendar month | Bytes |
+| WAN download / upload average | Previous week | Previous calendar month | bps |
+| WAN download / upload peak | Previous week | Previous calendar month | bps (highest 3-minute average) |
+| WAN download / upload 95th percentile | Previous week | Last 30 days, ending at midnight | bps |
+
+A week runs Monday 00:00 to Monday 00:00 in the Zabbix server's time zone. A *WAN downloaded / uploaded, previous hour* item per direction feeds both byte totals. WAN ports also keep 35 days of traffic history, which the percentiles need. Their link-down alerts are raised to **High** and tagged `role: wan`.
+
+Why the monthly 95th percentile is a rolling 30 days: percentiles come from history, which can align to days and weeks but not to calendar months. A monthly report sent on the 1st therefore covers the 30 days ending at month end. The weekly percentile covers exactly the previous week.
+
+### Steps
+
+1. **Mark the WAN ports.** Use the REST API (WAN zone) or, on each firewall host, set `{$NET.IF.WAN.MATCHES}`, for example `^Port2$` or `^(Port2|Port3)$`. Use the names exactly as shown in Latest data.
+2. **Rediscover.** Run **Execute now** on the host's *Network interfaces discovery* rule. Then filter Latest data by tag `role: wan` and confirm the WAN items appeared.
+3. **Size the value cache.** ⚠️ Each monthly 95th percentile item reads 30 days of 3-minute samples (about 14,400 values) through the server's value cache. That is roughly 1 MB per WAN port against an 8 MB default. The weekly percentiles read the same data, so they add nothing.
+    - Set `ValueCacheSize=256M` in `zabbix_server.conf`.
+    - Restart `zabbix-server` in a quiet window; monitoring pauses during the restart.
+    - Afterwards, watch "Value cache, % used" in the Zabbix server health template.
+4. **Expect a run-in period.** Hourly totals start at the next hour. The first complete weekly figures appear on the Monday after a full Monday-to-Sunday week of data, and the first monthly figures on the 1st after a full month.
+
+### Dashboard per site
+
+Make one dashboard per site for each report you send; the steps are the same for weekly and monthly.
+
+1. Monitoring > Dashboard > **Create dashboard**, named for example "Site A – Internet usage, weekly".
+2. Add a **Data overview** widget. Set Hosts to that site's firewall and Tags to `report` equals `weekly` (or `monthly`). It shows the eight figures for each WAN port.
+3. Add a **Graph prototype** widget using "Interface {#IFLABEL}: WAN data per hour" from that firewall. The report's period sets the graph's time range.
+4. Save.
+
+### Scheduled PDF
+
+Scheduled reports need the Zabbix web service and Google Chrome installed, plus `WebServiceURL` and `StartReportWriters` set in `zabbix_server.conf`. The Frontend URL must also be set under Administration > General > Other. Confirm the details against the Zabbix 6.0 "Setting up scheduled reports" page before installing.
+
+1. Reports > Scheduled reports > **Create report**:
+
+    | Setting | Weekly | Monthly |
+    | --- | --- | --- |
+    | Dashboard | The site's weekly dashboard | The site's monthly dashboard |
+    | Period | Previous week | Previous month |
+    | Cycle | Weekly, Monday | Monthly |
+    | Start time | 06:00 | 06:00 |
+
+2. Recipients must be Zabbix users with email media. Send to an internal group first and review before reports go out to anyone else. If you later send them directly, create a recipient-only Zabbix user per recipient with email media and no frontend access.
+3. Use **Test** to send one immediately and check the PDF.
+
+If you only want one report, skip the other's dashboard and schedule; its items cost nothing at the firewall.
+
+### Accuracy notes
+
+- Zabbix shows bytes with 1024-based prefixes, so "GB" figures read about 7% lower than an ISP's decimal GB.
+- An hour that passes while the Zabbix server is down is not backfilled, so the totals undercount by that hour.
+- The last hour of each week or month is counted in the next one, because each hourly total is stored just after its hour ends. The error is at most 1 hour in 168 for a week, or about 730 for a month.
+- Don't use Execute now on the hourly items; a second run in the same hour can double-count it.
+
+## Interface names and zones from the Sophos REST API (SFOS v23+)
+
+SNMP only carries hardware names (Port2). On SFOS v23 and later, the template can read the names you assign on the firewall from its REST API, so items read "Interface WAN-ISP1 (Port2): Bits received". The port stays in brackets so technicians can find the cable. Ports you haven't renamed show just the hardware name.
+
+What each macro turns on:
+
+| Set on the host | You get |
+| --- | --- |
+| `{$SFOS.API.KEY}` only | API health alerts and zone tracking. The poll reaches the firewall at the host's interface address on `{$SFOS.API.PORT}` (4444) |
+| `{$SFOS.API.KEY}` + `{$SFOS.API.URL}` | Also the assigned names on every interface item, including tunnel (xfrm) interfaces you renamed on the firewall, and WAN ports found by zone |
+
+Why names need the URL: names are set when the *Network interfaces discovery* rule runs, inside its preprocessing script. Zabbix gives those scripts user macros only, not the host's address (true from 6.0 through the current 8.0 code). Script items, like the API poll, do get the address, which is why everything else works with the key alone.
+
+How it works:
+
+- With `{$SFOS.API.URL}` set, the *Network interfaces discovery* rule calls `GET /api/firewall-config/v1/network/interfaces/network-interfaces` on the firewall each time it runs (hourly), from the Zabbix server or proxy that polls the host.
+- Only item **names** change. Item keys stay on the hardware name, so history is kept, and renaming a port on the firewall later just renames the items at the next discovery.
+- Interfaces in the WAN zone get WAN usage items automatically (see *WAN usage reporting*).
+- *Sophos REST API: interface data* makes one API call every `{$SFOS.API.INTERVAL}` (5 minutes). It isn't stored; it feeds two things:
+    - *Sophos REST API status*. A Warning fires after 3 failed polls in a row.
+    - The *Interface zones discovery (REST API)* rule, which creates a *Zone* item for each enabled interface the firewall lists (xfrm tunnels excluded), named as on the firewall. When an interface's zone changes, "Interface LAN (Port1): Zone changed (now DMZ)" fires at Warning. It doesn't close itself: acknowledge and close it once the change is confirmed. The previous zone is in the item's history (kept 365 days).
+- An API outage pauses the zone items and keeps them; it never raises a zone alert. Removing the key removes them after 7 days.
+- If the API fails, the discovery rule shows the error in its Info column and keeps the last names. While it fails, new or removed interfaces aren't picked up, which is why the status alert exists.
+
+Hosts without the API key behave exactly as before, apart from the fixed names.
+
+### Prerequisites
+
+- SFOS v23.0 or later. The REST API doesn't exist on v22.
+- The LAN IP of the Zabbix server or proxy that polls this firewall (example 172.16.1.20).
+- A password manager entry for this firewall to hold the API key. The key is shown once, when it's created.
+- Your Zabbix version. Zabbix 6.0 passes Secret text macros to discovery scripts as `******`, so on 6.0 the key macro must be Text if you set `{$SFOS.API.URL}` for interface names. The API poll and zone tracking work with Secret text on any version.
+
+### Steps: Sophos Firewall
+
+Menu names are from SFOS v23; confirm them on your firmware. The key only needs **Network read-only**.
+
+1. **Allow the poller.** Go to **Administration > API access**, turn on **API access**, and add the poller's IP under **Allowed IP hosts** (create an IP host object for it first). Click **Apply**.
+2. **Create a read-only profile.** Go to **Profiles > Device access** and add a profile, e.g. `Zabbix-API-RO`. Set **Network** to read-only and everything else to none.
+3. **Grant temporary access.** On the same profile, set **System** to read-only for now. A key can only be created by the administrator it belongs to, and System read-only is enough for that administrator to create one; Sophos has no way for one admin to create a key for another.
+4. **Create a dedicated administrator.** Go to **Authentication > Users**, add a user of type Administrator with that profile, e.g. `zabbix-api`. Store its password in the password manager. Don't use the default admin or a personal account.
+5. **Create the key.** Sign in to the web admin as `zabbix-api`. Go to **Administration > API access > REST API keys > Add API key**, name it `zabbix`, and generate it. Copy the key straight into the password manager; it is never shown again. Sign out.
+6. **Remove the temporary access straight away.** Sign in as your own admin and set **System** back to none on `Zabbix-API-RO`. Key permissions are checked live against the profile, so the key drops to Network read-only immediately. Until this is done, the key can also read system settings.
+7. **Set a reminder.** Keys are valid for one year. Put a reminder two weeks before expiry in your calendar or ticket system. Rotation repeats steps 3, 5 and 6.
+8. **Device access.** The API uses the web admin port (usually 4444). The poller's zone needs HTTPS admin access under **Administration > Device access**, or use a local service ACL exception rule for HTTPS from the poller only, as with SNMP. ⚠️ Never open admin access on the WAN zone.
+
+### Steps: Zabbix
+
+1. On the firewall's host, **Macros** tab, set:
+
+| Macro | Type | Value |
+| --- | --- | --- |
+| `{$SFOS.API.KEY}` | Secret text (Text on 6.0 if you also set the URL) | the API key from the password manager |
+| `{$SFOS.API.URL}` | Text, optional | `https://172.16.1.4:4444`, only if you want assigned names on all interface items |
+| `{$SFOS.API.PORT}` | Text, optional | only if the web admin port isn't 4444 |
+
+2. Run **Execute now** on *Sophos REST API: interface data* (from the host's Items list), then on *Network interfaces discovery* if you set the URL. New and renamed items can take a few minutes to appear.
+
+### Verification
+
+1. Latest data, item **Sophos REST API status**: shows **OK (200)**.
+2. Each interface the firewall knows has a *Zone* item, e.g. "Interface LAN (Port1): Zone" = LAN. Interfaces with no zone show "none".
+3. The host's Discovery rules list: *Network interfaces discovery* has no red icon in **Info**.
+4. Item names match the names on the firewall, e.g. "Interface LAN (Port1)". Ports you haven't renamed show just "Port3".
+5. If the WAN port is in the WAN zone, its WAN usage items exist (filter Latest data by tag `role: wan`).
+6. Check a VLAN and a RED interface if the firewall has them. Matching for those two types hasn't been checked against a live v23 response yet. If one shows only its hardware name despite having a name on the firewall, compare its `hardwareName` in the API response with the SNMP name in Latest data; the discovery script matches on those two being equal.
+
+### Rollback
+
+1. Delete the API macros from the host. At the next discovery, items go back to hardware names; their history is unaffected. Zone items are removed after 7 days.
+2. On the firewall, delete the API key under **Administration > API access > REST API keys**, then the `zabbix-api` administrator and its profile, and remove the poller from **Allowed IP hosts**.
+
+### Troubleshooting
+
+| Status item shows | Meaning | Fix |
+| --- | --- | --- |
+| not configured (0) | `{$SFOS.API.KEY}` missing or empty on this host | Add the key macro |
+| unreachable (1) | No HTTPS connection to the admin port | Check the URL and port, Device access or the ACL exception rule, and routing from the poller |
+| invalid response (2) | Something other than JSON came back, often a login page | Check `{$SFOS.API.PORT}` (and `{$SFOS.API.URL}` if set) point at the web admin port, not the user portal |
+| unauthorized (401) on the status item | Key wrong or expired | Create a new key and update `{$SFOS.API.KEY}` |
+| HTTP 401 on *Network interfaces discovery* only, while the status item shows 200 (Zabbix 6.0) | 6.0 masks Secret text macros as `******` in discovery scripts, with or without a proxy | Set `{$SFOS.API.KEY}` to Text on that host. Switch back to Secret text after upgrading to 7.0 or later |
+| forbidden (403) | Poller IP not allowed, or profile too narrow | Check **Allowed IP hosts**, then the profile's Network permission |
+| not found (404) | Firmware older than v23 | Delete the API macros until the firewall is on v23 |
+
+## Hardware monitoring (SFOS v22+)
+
+SFOS v22 added hardware sensors to the Sophos MIB under `1.3.6.1.4.1.2604.5.1.9`. One discovery rule, *Hardware sensors discovery*, walks that branch and creates items only for the sensors the model actually reports.
+
+| Sensor | Models (per Sophos) | Item | Alert |
+|---|---|---|---|
+| CPU temperature | All XGS | °C | Warning above `{$SFOS.TEMP.WARN}` (85), High above `{$SFOS.TEMP.CRIT}` (95), sustained for `{$SFOS.TEMP.TIME}` (10m) |
+| NPU temperature | XGS except 88, 108, 118, 128 | °C | Same as CPU |
+| Fan speed | XGS except 88 and 108 | rpm | Average when a fan reads 0 rpm for 5 minutes |
+| Power supply | XGS 2100 and larger | up / down | High when a supply that was up in the last 7 days reports down |
+| PoE per port | PoE models except XGS 116 | status, limit (W), used (W), V, A | Warning when a port uses over `{$SFOS.POE.UTIL.WARN}`% (90) of its limit |
+
+**Before relying on it**
+
+- Firmware must be SFOS 22.0 GA Build 411 or later. Earlier v22 builds return the sensor values as text, so the items go unsupported.
+- The temperature thresholds are generic. Let each model run for a few days, look at the normal range, then set per-sensor values with context. For example, set `{$SFOS.TEMP.WARN:"NPU"}` on the template for all firewalls, or on one host for a single unit.
+- A power supply slot that has never reported up won't alert, so an empty redundant slot stays quiet. The trade-off is that a supply already failed when you link the template won't alert either; check Latest data once after linking.
+- If a fan position isn't fitted and reads 0, set `{$SFOS.FAN.CONTROL:"Fan 2"}` = 0 on that host.
+- In an HA pair, these readings come from whichever unit answers on the polled address. They don't prove the other unit's hardware is healthy.
+- Virtual and cloud firewalls return nothing here, which is expected.
+
+**Check what a firewall reports**
+
+```
+read -rsp 'Community: ' C; echo
+snmpwalk -v2c -c "$C" -On 172.16.1.4 1.3.6.1.4.1.2604.5.1.9
+unset C
+```
+
+## Known limitations
+
+- SNMP and the REST API don't link an xfrm interface to its VPN connection. Tunnel graphs show the xfrm number, or the name you gave the xfrm interface on the firewall (e.g. "Tunnel Branch-A (xfrm3)") when `{$SFOS.API.URL}` is set.
+- VPN tunnel alerts name the gateway port by hardware name (Port2), not by its assigned name.
+- If Zabbix reaches the firewall through the WAN that failed, you'll get the ICMP alert instead of the link alert. It is still a single alert.
+- Remote access IPsec is excluded by the type filter so idle connections don't show as down.
+- Port-to-LAG and port-to-bridge membership isn't modeled. A LAG member down raises its own alert.
+
+## Zabbix 7.0
+
+- Zabbix 7.0 converts this 6.0 file on import. UI paths move to Data collection > Templates/Hosts.
+- Consider setting the discovery rules' "Disable lost resources" to Immediately, so removed interfaces stop polling right away.
+- A later revision could switch to 7.0's `walk[]` bulk polling. That would read all interface states in one request per poll.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Richard Roderick (10D Tech).
+
+Created and maintained by Richard Roderick at 10D Tech.
+
+## Acknowledgements
+
+- **Sophos:** the OIDs come from Sophos's SFOS-FIREWALL-MIB, and the interface names and zones from the SFOS v23 Firewall Configuration REST API.
+- **Zabbix:** the interface filter macros (`{$NET.IF.IFNAME.MATCHES}`, `{$NET.IF.IFADMINSTATUS.MATCHES}`, `{$NET.IF.IFOPERSTATUS.NOT_MATCHES}`) and the overall item and trigger layout follow the conventions of Zabbix's official SNMP templates, so they behave the way Zabbix users expect.
+- **[loardracoon/sfos-topology](https://github.com/loardracoon/sfos-topology):** its notes on the SFOS REST API's interface endpoint and paging were a useful cross-check.
+
+No third-party code is included in this repository.
+
+## Trademarks
+
+Sophos, Sophos Firewall and XGS are trademarks of Sophos Ltd. Zabbix and other product names are trademarks of their respective owners. This is an independent project and is not affiliated with, sponsored by or endorsed by Sophos or Zabbix.
