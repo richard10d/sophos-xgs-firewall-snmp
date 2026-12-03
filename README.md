@@ -124,12 +124,13 @@ unset ZABBIX_API_TOKEN
 
 History in Zabbix belongs to each item. Another template's items use different keys from this one, so their history can't move across. You can keep it readable until it ages out:
 
-1. Host > Templates: link **Sophos XGS Firewall SNMP**.
-2. Remove the old Sophos and interface templates with **Unlink**, not "Unlink and clear". The old items stay on the host with their history.
-3. Stop the leftovers polling and alerting. In the host's Items list, filter to the old items, select them all and click **Disable**. Do the same for the old discovery rules.
-4. Old graphs remain available from each item's History link until the history and trend periods expire, typically 1 year for trends. After that, delete the disabled items.
+1. Host > Templates: remove the old Sophos and interface templates with **Unlink**, not "Unlink and clear", and click **Update**. The old items stay on the host with their history.
+2. Free the inventory fields. This template fills the host inventory fields **Name**, **Model**, **Serial number A** and **OS**, and Zabbix allows only one item per field ("Two items ... cannot populate one host inventory field"). In the host's Items list, open each leftover old item that fills one of them (typically device name, model, serial number and firmware) and set **Populates host inventory field** to **-None-**. Disabling the item isn't enough.
+3. Host > Templates: link **Sophos XGS Firewall SNMP**. If the inventory error appears again, it names the field still taken; repeat step 2 for it.
+4. Stop the leftovers polling and alerting. In the host's Items list, filter to the old items, select them all and click **Disable**. Do the same for the old discovery rules.
+5. Old graphs remain available from each item's History link until the history and trend periods expire, typically 1 year for trends. After that, delete the disabled items.
    - ⚠️ **Unlink and clear** deletes the old items **and their history** immediately. This cannot be undone.
-5. Wait for discovery (interfaces 1h, VPN 30m, hardware 1h) or run **Execute now** on each discovery rule. Discovered items can take several minutes to appear after Execute now.
+6. Wait for discovery (interfaces 1h, VPN 30m, hardware 1h) or run **Execute now** on each discovery rule. Discovered items can take several minutes to appear after Execute now.
 
 ### 5. Other firewalls
 
