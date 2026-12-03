@@ -210,7 +210,12 @@ Why the monthly 95th percentile is a rolling 30 days: percentiles come from hist
 Make one dashboard per site for each report you send; the steps are the same for weekly and monthly.
 
 1. Monitoring > Dashboard > **Create dashboard**, named for example "Site A – Internet usage, weekly".
-2. Add a **Data overview** widget. Set Hosts to that site's firewall and Tags to `report` equals `weekly` (or `monthly`). It shows the eight figures for each WAN port.
+2. Add a **Top hosts** widget, which Zabbix recommends in place of the deprecated Data overview widget:
+    - **Hosts:** that site's firewall. **Host count:** 1.
+    - **Columns:** one per figure. For each, set Data to **Item value**, pick the item (for example "Interface WAN (Port2): WAN downloaded, previous week"), set Aggregation function to **none**, and give it a short Name such as "Downloaded".
+    - Each WAN port has eight weekly items, all ending in ", previous week". The monthly items end in ", previous month", except the 95th percentiles, which end in ", last 30 days".
+    - With two WAN ports, add one Top hosts widget per port so the row stays readable.
+    - On Zabbix 7.2 or later, use the **Top items** widget instead. It selects items by pattern, such as `*previous week*`, so you don't need a column per figure.
 3. Add a **Graph prototype** widget using "Interface {#IFLABEL}: WAN data per hour" from that firewall. The report's period sets the graph's time range.
 4. Save.
 
