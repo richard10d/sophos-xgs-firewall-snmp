@@ -54,7 +54,7 @@ Menu names below match recent SFOS releases; confirm them on your firmware. Use 
 
 1. **Administration > SNMP**: confirm the SNMP agent is enabled.
 2. Add credentials for the poller, one of:
-   - **SNMPv3:** a user under SNMPv3 users (for example `zabbix-ro`), authentication SHA (or the strongest offered), encryption AES.
+   - **SNMPv3:** a user under SNMPv3 users (for example `zabbix-ro`), authentication **SHA256**, encryption **AES**.
    - **SNMPv2c:** a community named with a random string of 20 or more letters and digits (never `public`), queries over v2c only, traps off.
    - Either way, allow the Zabbix server or proxy IP only (e.g. 172.16.1.20).
 3. **Administration > Device access**: SNMP must be enabled for the zone the poller lives in (usually LAN). Ping should be allowed too.
@@ -79,7 +79,7 @@ Menu names below match recent SFOS releases; confirm them on your firmware. Use 
    - SNMP version: SNMPv3
    - Security name: `{$SNMPV3.SECNAME}`
    - Security level: authPriv
-   - Authentication protocol: SHA1 (or match what you chose on the firewall)
+   - Authentication protocol: SHA256
    - Authentication passphrase: `{$SNMPV3.AUTHPASS}`
    - Privacy protocol: AES128
    - Privacy passphrase: `{$SNMPV3.PRIVPASS}`
@@ -112,7 +112,7 @@ Run these from the server or proxy that polls the firewall. Replace the IP and p
 
 ```
 # SNMPv3
-snmpwalk -v3 -l authPriv -u <secname> -a SHA -A '<authpass>' -x AES -X '<privpass>' -On 172.16.1.4 <OID>
+snmpwalk -v3 -l authPriv -u <secname> -a SHA-256 -A '<authpass>' -x AES -X '<privpass>' -On 172.16.1.4 <OID>
 # SNMPv2c
 snmpwalk -v2c -c '<community>' -On 172.16.1.4 <OID>
 ```
