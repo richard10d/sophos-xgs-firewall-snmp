@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.8.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.8.2 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -202,6 +202,7 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$SFOS.SERVICE.DOWN.TIME}` | 15m | How long an expected service may be not running before it alerts |
 | `{$SFOS.LIC.EXPIRY.WARN}` / `{$SFOS.LIC.EXPIRY.CRIT}` | 30 / 7 | Days before expiry for the Warning / High license alerts |
 | `{$SFOS.LIC.CONTROL:"Web Protection"}` | 1 | 0 silences one license, e.g. one the Client chose not to renew |
+| `{$SFOS.LIC.ACTIVE.LOOKBACK}` | 365d | The expired alert fires only if the license was subscribed or in trial within this window |
 | `{$SFOS.LIC.STATUS.MATCHES}` | `^(1\|3\|4\|5)$` | License statuses discovered: evaluating, subscribed, expired, deactivated |
 | `{$SFOS.VPN.PARENT.CHECK}` | 1 | 0 = plain tunnel-down alert (no gateway tie) |
 | `{$SFOS.VPN.DOWN.TIME}` | 3m | Tunnel must be inactive this long |
@@ -423,7 +424,9 @@ Menu names are from SFOS v23; confirm them on your firmware. The key only needs 
 | --- | --- | --- |
 | License X expires within 30 days | Warning | Subscribed or trial, 30 days or fewer left (`{$SFOS.LIC.EXPIRY.WARN}`) |
 | License X expires within 7 days | High | 7 days or fewer left (`{$SFOS.LIC.EXPIRY.CRIT}`); suppresses the Warning |
-| License X has expired | High | The status is expired or deactivated |
+| License X has expired | High | The status is expired or deactivated, and Zabbix saw the license subscribed or in trial within the last `{$SFOS.LIC.ACTIVE.LOOKBACK}` (365 days) |
+
+Licenses that were already expired when Zabbix first found them, such as an old trial or a subscription the Client let go before monitoring started, never alert. A license that lapses while monitored does. The expired alert also clears by itself once the license hasn't been active for `{$SFOS.LIC.ACTIVE.LOOKBACK}`. To make this possible, license status history is kept for 400 days, with an unchanged status stored once a day.
 
 If a Client chooses not to renew a subscription, set `{$SFOS.LIC.CONTROL:"<license name>"}` = `0` on that host, for example `{$SFOS.LIC.CONTROL:"Web Protection"}`, and its alerts stop.
 

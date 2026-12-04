@@ -2,6 +2,10 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.8.2 — 2026-12-03
+
+- *License X has expired* fires only for licenses Zabbix saw subscribed or in trial within `{$SFOS.LIC.ACTIVE.LOOKBACK}` (new macro, 365d). Licenses already expired when first discovered no longer alert. License status history is kept 400 days, storing an unchanged status once a day.
+
 ## 1.8.1 — 2026-12-03
 
 - The `interface` tag on interface, tunnel and zone items and their alerts now shows the name assigned on the firewall with the port in brackets, e.g. `SITEA1_SITEC1 (xfrm6)`, instead of only the hardware name. Interfaces that aren't renamed, or hosts without `{$SFOS.API.URL}`, still show the hardware name. Update any action conditions or filters that match this tag.

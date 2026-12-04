@@ -12,7 +12,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.8.1.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.8.2.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -30,7 +30,7 @@ zabbix_export:
       Zone tracking (v1.4.1): with only {$SFOS.API.KEY} set, each enabled interface has a Zone item and a Warning when its zone changes, polled every {$SFOS.API.INTERVAL}.
       Hardware (v1.2): CPU/NPU temperature, fans, power supplies and PoE from the SFOS v22+ MIB, discovered per model.
       Format: Zabbix 6.0. Works with SNMPv2c or SNMPv3; credentials live on the host interface.
-      Licenses (v1.8): subscriptions the firewall holds are discovered with Warning/High alerts before expiry and High once expired; unsubscribed ones are not discovered. Services: dead/frozen always alerts; set {$SFOS.SERVICE.EXPECTED:"<service>"} = 1 to also alert when a service is not running.
+      Licenses (v1.8): subscriptions the firewall holds are discovered with Warning/High alerts before expiry and High once expired (only if Zabbix saw it active); unsubscribed ones are not discovered. Services: dead/frozen always alerts; set {$SFOS.SERVICE.EXPECTED:"<service>"} = 1 to also alert when a service is not running.
     groups:
     - name: Templates/Network devices
     items:
@@ -2741,11 +2741,11 @@ zabbix_export:
         snmp_oid: 1.3.6.1.4.1.2604.5.1.5.{#LIC.ID}.1.0
         key: sfos.license.status[{#LIC.ID}]
         delay: 1h
-        history: 30d
+        history: 400d
         trends: '0'
         valuemap:
           name: SFOS license status
-        description: Subscription status from SFOS-FIREWALL-MIB.
+        description: Subscription status from SFOS-FIREWALL-MIB. Kept 400 days (an unchanged value once a day) so the expired alert can tell a license that lapsed while monitored from one that was already expired.
         tags:
         - tag: component
           value: license
@@ -2753,17 +2753,21 @@ zabbix_export:
           value: '{#LIC.NAME}'
         trigger_prototypes:
         - uuid: a9bcb729f094409bba03d2e426daa288
-          expression: '{$SFOS.LIC.CONTROL:"{#LIC.NAME}"}=1 and (last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=4 or last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=5)'
+          expression: '{$SFOS.LIC.CONTROL:"{#LIC.NAME}"}=1 and (last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=4 or last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=5) and (count(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}],{$SFOS.LIC.ACTIVE.LOOKBACK},"eq","1")+count(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}],{$SFOS.LIC.ACTIVE.LOOKBACK},"eq","3"))>0'
           name: License {#LIC.NAME} has expired
           opdata: 'Status: {ITEM.LASTVALUE1}'
           priority: HIGH
-          description: The subscription has expired or been deactivated. If the Client chose not to renew it, set {$SFOS.LIC.CONTROL:"{#LIC.NAME}"} = 0 on the host to stop this alert.
+          description: The subscription has expired or been deactivated after Zabbix saw it subscribed or in trial within {$SFOS.LIC.ACTIVE.LOOKBACK}. Licenses that were already expired when Zabbix first found them never alert. If the Client chose not to renew it, set {$SFOS.LIC.CONTROL:"{#LIC.NAME}"} = 0 on the host to stop this alert; it also clears by itself {$SFOS.LIC.ACTIVE.LOOKBACK} after the license was last active.
           dependencies:
           - name: No SNMP data collection
             expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
           tags:
           - tag: scope
             value: license
+        preprocessing:
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
       - uuid: 16a1aec73a2f4e74aa05c9bb9bdd965f
         name: 'License {#LIC.NAME}: Expiry date'
         type: SNMP_AGENT
@@ -2937,6 +2941,9 @@ zabbix_export:
     - macro: '{$SFOS.FAN.CONTROL}'
       value: '1'
       description: Set to 0 with context, e.g. {$SFOS.FAN.CONTROL:"Fan 2"}=0, for a fan position that is not fitted.
+    - macro: '{$SFOS.LIC.ACTIVE.LOOKBACK}'
+      value: 365d
+      description: How far back the expired alert looks for the license having been subscribed or in trial. Licenses not seen active in this window do not alert. Keep it under the status history (400d).
     - macro: '{$SFOS.LIC.CONTROL}'
       value: '1'
       description: Set to 0 with the license name as context, e.g. {$SFOS.LIC.CONTROL:"Web Protection"}, to stop alerts for one license.
