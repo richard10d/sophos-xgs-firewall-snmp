@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.11.1.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.12.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -817,6 +817,28 @@ zabbix_export:
         description: IF-MIB ifOperStatus. Keyed by interface name so history survives ifIndex renumbering.
         valuemap:
           name: IF-MIB::ifOperStatus
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFLABEL}'
+      - uuid: 2f101187f38d408a88c05b1cc5530deb
+        name: 'Interface {#IFLABEL}: Link state changes'
+        type: DEPENDENT
+        key: net.if.status.changes[{#IFNAME}]
+        delay: '0'
+        history: 90d
+        value_type: UNSIGNED
+        trends: '0'
+        description: Stores the operational status only when it changes. "Link down" uses it to tell a port that had link (and lost it) from one that was never connected.
+        valuemap:
+          name: IF-MIB::ifOperStatus
+        preprocessing:
+        - type: DISCARD_UNCHANGED
+          parameters:
+          - ''
+        master_item:
+          key: net.if.status[{#IFNAME}]
         tags:
         - tag: component
           value: network
@@ -1755,11 +1777,14 @@ zabbix_export:
           value: monthly
       trigger_prototypes:
       - uuid: 5111bbedbb2b40e5819ee9b40ffc94b0
-        expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.DOWN.TIME})>=2'
+        expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.DOWN.TIME})>=2 and count(/Sophos XGS Firewall SNMP/net.if.status.changes[{#IFNAME}],{$NET.IF.LINK.SEEN.WINDOW},"eq","1")>0'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1 or last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])<>1 or {$NET.IF.CONTROL:"{#IFNAME}"}=0
         name: 'Interface {#IFLABEL}: Link down'
-        opdata: 'State: {ITEM.LASTVALUE3}'
+        opdata: 'State: {ITEM.LASTVALUE2}'
         priority: AVERAGE
-        description: Admin-up interface has been down for {$NET.IF.DOWN.TIME}. Set {$NET.IF.CONTROL:"<ifname>"}=0 on the host to silence an unused port.
+        description: The interface had link within {$NET.IF.LINK.SEEN.WINDOW} and has now been down for {$NET.IF.DOWN.TIME}. Ports that were never connected in that time (for example empty bridge members) do not alert. Closes when the link returns; close it by hand if the cable was removed on purpose, or set {$NET.IF.CONTROL:"<ifname>"}=0 on the host.
+        manual_close: 'YES'
         dependencies:
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
@@ -1769,11 +1794,14 @@ zabbix_export:
         - tag: interface
           value: '{#IFLABEL}'
       - uuid: bc1ecc8665d34164955f4688c001c0a4
-        expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})>=2 and max(/Sophos XGS Firewall SNMP/net.if.parent.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})=1'
+        expression: '{$NET.IF.CONTROL:"{#IFNAME}"}=1 and last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])=1 and min(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})>=2 and max(/Sophos XGS Firewall SNMP/net.if.parent.status[{#IFNAME}],{$NET.IF.CHILD.DOWN.TIME})=1 and count(/Sophos XGS Firewall SNMP/net.if.status.changes[{#IFNAME}],{$NET.IF.LINK.SEEN.WINDOW},"eq","1")>0'
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1 or last(/Sophos XGS Firewall SNMP/net.if.adminstatus[{#IFNAME}])<>1 or {$NET.IF.CONTROL:"{#IFNAME}"}=0
         name: 'VLAN {#IFLABEL}: Link down (parent {#IFPARENT.LABEL} is up)'
-        opdata: 'State: {ITEM.LASTVALUE3}, parent: {ITEM.LASTVALUE4}'
+        opdata: 'State: {ITEM.LASTVALUE2}, parent: {ITEM.LASTVALUE3}'
         priority: AVERAGE
-        description: Fires only while the parent interface {#IFPARENT} has stayed up. If the parent is down, only the parent alert fires.
+        description: Fires only while the parent interface {#IFPARENT} has stayed up, and only if this VLAN had link within {$NET.IF.LINK.SEEN.WINDOW}. If the parent is down, only the parent alert fires. Closes when the link returns.
+        manual_close: 'YES'
         dependencies:
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
@@ -3270,7 +3298,7 @@ zabbix_export:
       description: Set to 0 with context, e.g. {$NET.IF.CONTROL:"Port7"}=0, to silence link alerts for one interface.
     - macro: '{$NET.IF.DOWN.TIME}'
       value: 2m
-      description: How long a port must be down before alerting.
+      description: How long a port that had link must be down before alerting.
     - macro: '{$NET.IF.ERRORS.WARN}'
       value: '2'
       description: Errors per second threshold.
@@ -3285,6 +3313,9 @@ zabbix_export:
     - macro: '{$NET.IF.IFOPERSTATUS.NOT_MATCHES}'
       value: ^6$
       description: Ignore notPresent(6).
+    - macro: '{$NET.IF.LINK.SEEN.WINDOW}'
+      value: 30d
+      description: '"Link down" alerts only for interfaces that had link within this window, so ports that were never connected (for example empty bridge members) stay quiet.'
     - macro: '{$NET.IF.WAN.BUSY.PCT}'
       value: '80'
       description: Utilization (% of the plan speed) above which WAN time counts as busy in the reports.

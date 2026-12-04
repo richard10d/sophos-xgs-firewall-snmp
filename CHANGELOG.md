@@ -2,6 +2,13 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.12.0 — 2026-12-04
+
+- *Link down* (and the VLAN variant) fires only for ports that had link within `{$NET.IF.LINK.SEEN.WINDOW}` (30d). Enabled ports with nothing plugged in, such as empty bridge members, no longer alert.
+- The alert now stays open until the link returns (or the port is disabled or silenced) and can be closed by hand.
+- New item prototype *Link state changes*: stores the link state only when it changes, so the check costs almost nothing.
+- Fixed the operational data on both link alerts, which pointed at the wrong item.
+
 ## 1.11.1 — 2026-12-03
 
 - *HA state changed* fires only while HA is enabled on the firewall. Standalone firewalls, whose HA state can briefly read something other than standAlone during a reboot or firmware update, no longer raise it. The trigger moved to template level (it now uses two items); its ID is unchanged.

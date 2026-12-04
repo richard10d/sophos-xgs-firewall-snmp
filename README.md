@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.11.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.12.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -194,8 +194,9 @@ Set these on the host to override. Context macros scope to one interface or tunn
 
 | Macro | Default | Purpose |
 |---|---|---|
-| `{$NET.IF.CONTROL:"Port7"}` | 1 | 0 silences link alerts for an unused but admin-up port |
+| `{$NET.IF.CONTROL:"Port7"}` | 1 | 0 silences link alerts for one port |
 | `{$NET.IF.DOWN.TIME}` | 2m | Port must be down this long |
+| `{$NET.IF.LINK.SEEN.WINDOW}` | 30d | *Link down* fires only for a port that had link within this window. Ports that were never connected, such as empty bridge members or spare ports, stay quiet without any macro. The alert stays open until the link returns; close it by hand if a cable was removed on purpose. |
 | `{$NET.IF.CHILD.DOWN.TIME}` | 3m | VLAN window; keep it longer than the port window |
 | `{$SFOS.VPN.CONTROL:"name"}` | 1 | 0 silences one tunnel |
 | `{$SFOS.UPLINK.WINDOW}` | 2m | The Zabbix uplink counts as up if it answered within this time |
@@ -508,7 +509,7 @@ unset C
 - VPN tunnel alerts name the gateway port by hardware name (Port2), not by its assigned name.
 - If Zabbix reaches the firewall through the WAN that failed, you'll get the ICMP alert instead of the link alert. It is still a single alert.
 - Remote access IPsec is excluded by the type filter so idle connections don't show as down.
-- Port-to-LAG and port-to-bridge membership isn't modeled. A LAG member down raises its own alert.
+- Port-to-LAG and port-to-bridge membership isn't modeled. A LAG or bridge member that loses its link raises its own alert; members that never had link don't.
 
 ## Zabbix 7.0 and 8.0 notes
 
