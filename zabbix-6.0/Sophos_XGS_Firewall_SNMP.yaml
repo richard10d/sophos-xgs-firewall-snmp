@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Richard Roderick (10D Tech)
 # SPDX-License-Identifier: MIT
-# Zabbix 6.0 template: Sophos XGS Firewall SNMP. This is the source file for all versions; see build/build_templates.py.
+# Zabbix 6.0 templates: Sophos XGS Firewall SNMP and Zabbix Internet Uplink. This is the source file for all versions; see build/build_templates.py.
 zabbix_export:
   version: '6.0'
   date: '2026-12-03T00:00:00Z'
@@ -12,12 +12,13 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.9.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.10.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
 
       Dependency chain (one root-cause alert):
+        Zabbix server offline (Zabbix Internet Uplink host) > every firewall's reachability and data alerts
         ICMP unreachable (on both WAN addresses when {$SFOS.WAN2.CHECK} = 1) > No SNMP data > everything else
         Physical/LAG/bridge port down > VLANs on that port (suppressed while parent is down)
         Local gateway interface down > IPsec tunnels listening on it (suppressed while gateway is down)
@@ -66,21 +67,6 @@ zabbix_export:
       tags:
       - tag: component
         value: health
-      triggers:
-      - uuid: eae60942817b4c1496fa6b197296719b
-        expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
-        name: No SNMP data collection
-        opdata: 'Current state: {ITEM.LASTVALUE1}'
-        priority: WARNING
-        description: SNMP polling has failed for {$SNMP.TIMEOUT}. Check SNMPv3 credentials, Device access (SNMP) on the zone Zabbix polls from, and any ACL. All SNMP-based alerts depend on this one.
-        dependencies:
-        - name: Unavailable by ICMP ping
-          expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0)
-        - name: Host address unreachable, reachable on second WAN address
-          expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1'
-        tags:
-        - tag: scope
-          value: availability
     - uuid: 2d55d97c57c2498eb00256d1a3b72884
       name: System uptime
       type: SNMP_AGENT
@@ -106,7 +92,7 @@ zabbix_export:
         manual_close: 'YES'
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: notice
@@ -134,7 +120,7 @@ zabbix_export:
         priority: WARNING
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: performance
@@ -233,7 +219,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: capacity
@@ -256,7 +242,7 @@ zabbix_export:
         priority: WARNING
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: capacity
@@ -279,7 +265,7 @@ zabbix_export:
         priority: WARNING
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: capacity
@@ -336,7 +322,7 @@ zabbix_export:
         manual_close: 'YES'
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: ha
@@ -377,7 +363,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -391,7 +377,7 @@ zabbix_export:
         - name: Service DNS is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[dns])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[dns])=6
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -416,7 +402,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -430,7 +416,7 @@ zabbix_export:
         - name: Service HA is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[ha])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ha])=6
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -455,7 +441,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -469,7 +455,7 @@ zabbix_export:
         - name: Service IPS is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[ips])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ips])=6
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -494,7 +480,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -508,7 +494,7 @@ zabbix_export:
         - name: Service SSL VPN is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[sslvpn])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[sslvpn])=6
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -533,7 +519,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -547,7 +533,7 @@ zabbix_export:
         - name: Service IPsec VPN is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[ipsec])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ipsec])=6
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -572,7 +558,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -586,7 +572,7 @@ zabbix_export:
         - name: Service Database is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[database])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[database])=6
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -611,7 +597,7 @@ zabbix_export:
         priority: AVERAGE
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -625,7 +611,7 @@ zabbix_export:
         - name: Service Network is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[network])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[network])=6
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: service
@@ -756,19 +742,32 @@ zabbix_export:
       tags:
       - tag: component
         value: api
-      triggers:
-      - uuid: f7a85a91c1884b37b8ad7f42f55824c6
-        expression: count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","200")=0 and count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","0")=0
-        name: 'Sophos REST API: requests failing'
-        opdata: 'Last result: {ITEM.LASTVALUE1}'
-        priority: WARNING
-        description: 'The last 3 checks of the REST API failed. While it fails, interface discovery keeps the last known names but stops picking up new or removed interfaces. 401: API key wrong or expired (keys last one year). 403: poller IP not under Administration > API access, or the admin profile lacks Network read access. 404: firmware older than v23. Unreachable: check HTTPS device access for the poller.'
-        dependencies:
-        - name: Unavailable by ICMP ping
-          expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0)
-        tags:
-        - tag: scope
-          value: availability
+    - uuid: f2c3647c135946a49f5fcc8ebf84da6c
+      name: 'Zabbix uplink: monitored'
+      type: CALCULATED
+      key: sfos.uplink.known
+      delay: 10m
+      history: 7d
+      trends: '0'
+      params: item_count(/*/zabbix.uplink.up?[tag="zabbix.uplink"])
+      description: How many "Zabbix Internet Uplink" hosts exist. 0 = none, and firewall alerts work without the uplink check.
+      tags:
+      - tag: component
+        value: health
+    - uuid: fe22a7314ee641519d39027bebf45592
+      name: 'Zabbix uplink: up'
+      type: CALCULATED
+      key: sfos.uplink.up
+      delay: 1m
+      history: 7d
+      trends: '0'
+      params: count(max_foreach(/*/zabbix.uplink.up?[tag="zabbix.uplink"],{$SFOS.UPLINK.WINDOW}))
+      valuemap:
+        name: Service state
+      description: 1 while the Zabbix server's uplink answered within {$SFOS.UPLINK.WINDOW}. While 0, this firewall's reachability and data alerts are suppressed.
+      tags:
+      - tag: component
+        value: health
     discovery_rules:
     - uuid: f13a1b5d2d0849ac8eea44a27af765d1
       name: Network interfaces discovery
@@ -1739,7 +1738,7 @@ zabbix_export:
         description: Admin-up interface has been down for {$NET.IF.DOWN.TIME}. Set {$NET.IF.CONTROL:"<ifname>"}=0 on the host to silence an unused port.
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: availability
@@ -1753,7 +1752,7 @@ zabbix_export:
         description: Fires only while the parent interface {#IFPARENT} has stayed up. If the parent is down, only the parent alert fires.
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: availability
@@ -1771,7 +1770,7 @@ zabbix_export:
         manual_close: 'YES'
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: performance
@@ -1788,7 +1787,7 @@ zabbix_export:
         manual_close: 'YES'
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: performance
@@ -2303,7 +2302,7 @@ zabbix_export:
           description: Some child SAs of this connection are not established.
           dependencies:
           - name: No SNMP data collection
-            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
           tags:
           - tag: scope
             value: availability
@@ -2388,7 +2387,7 @@ zabbix_export:
         description: Tunnel inactive for {$SFOS.VPN.DOWN.TIME} while its local gateway interface {#VPN.PARENT} stayed up. If {#VPN.PARENT} goes down, only that interface alert fires.
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: availability
@@ -2403,7 +2402,7 @@ zabbix_export:
         description: Fallback used when {$SFOS.VPN.PARENT.CHECK} is 0, for tunnels whose local gateway does not map to a discovered interface.
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: availability
@@ -2416,7 +2415,7 @@ zabbix_export:
         description: Tunnel inactive for {$SFOS.VPN.DOWN.TIME} while its local gateway interface {#VPN.PARENT} stayed up. If {#VPN.PARENT} goes down, only that interface alert fires. Also suppressed while the peer {#VPN.PEER.SITE} is monitored here and its WAN{#VPN.PEER.WAN} address is unreachable; that firewall's own alert covers it.
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: availability
@@ -2434,7 +2433,7 @@ zabbix_export:
         description: Fallback used when {$SFOS.VPN.PARENT.CHECK} is 0, for tunnels whose local gateway does not map to a discovered interface. Suppressed while the peer {#VPN.PEER.SITE} is monitored here and its WAN{#VPN.PEER.WAN} address is unreachable.
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: availability
@@ -2536,7 +2535,7 @@ zabbix_export:
           priority: HIGH
           dependencies:
           - name: No SNMP data collection
-            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
           tags:
           - tag: scope
             value: hardware
@@ -2556,7 +2555,7 @@ zabbix_export:
             expression: min(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],{$SFOS.TEMP.TIME})>{$SFOS.TEMP.CRIT:"{#HW.NAME}"}
             recovery_expression: max(/Sophos XGS Firewall SNMP/sfos.hw.temp[{#HW.ID}],5m)<{$SFOS.TEMP.CRIT:"{#HW.NAME}"}-3
           - name: No SNMP data collection
-            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
           tags:
           - tag: scope
             value: hardware
@@ -2586,7 +2585,7 @@ zabbix_export:
           description: Fan has reported 0 rpm for 5 minutes. Set {$SFOS.FAN.CONTROL:"Fan N"}=0 to silence a fan position that is not fitted.
           dependencies:
           - name: No SNMP data collection
-            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
           tags:
           - tag: scope
             value: hardware
@@ -2622,7 +2621,7 @@ zabbix_export:
           description: Fires when a supply that was up in the last 7 days reports down. An empty redundant slot that has never been up does not alert.
           dependencies:
           - name: No SNMP data collection
-            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
           tags:
           - tag: scope
             value: hardware
@@ -2732,7 +2731,7 @@ zabbix_export:
         priority: WARNING
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: hardware
@@ -2874,7 +2873,7 @@ zabbix_export:
           description: The subscription has expired or been deactivated after Zabbix saw it subscribed or in trial within {$SFOS.LIC.ACTIVE.LOOKBACK}. Licenses that were already expired when Zabbix first found them never alert. If the Client chose not to renew it, set {$SFOS.LIC.CONTROL:"{#LIC.NAME}"} = 0 on the host to stop this alert; it also clears by itself {$SFOS.LIC.ACTIVE.LOOKBACK} after the license was last active.
           dependencies:
           - name: No SNMP data collection
-            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+            expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
           tags:
           - tag: scope
             value: license
@@ -2954,7 +2953,7 @@ zabbix_export:
         priority: HIGH
         dependencies:
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: license
@@ -2968,7 +2967,7 @@ zabbix_export:
         - name: License {#LIC.NAME} expires within {$SFOS.LIC.EXPIRY.CRIT:"{#LIC.NAME}"} days
           expression: '{$SFOS.LIC.CONTROL:"{#LIC.NAME}"}=1 and (last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=1 or last(/Sophos XGS Firewall SNMP/sfos.license.status[{#LIC.ID}])=3) and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])>=0 and last(/Sophos XGS Firewall SNMP/sfos.license.days[{#LIC.ID}])<={$SFOS.LIC.EXPIRY.CRIT:"{#LIC.NAME}"}'
         - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
         - tag: scope
           value: license
@@ -3158,6 +3157,9 @@ zabbix_export:
     - macro: '{$SFOS.TEMP.WARN}'
       value: '85'
       description: Generic default. Baseline per model and override with context, e.g. {$SFOS.TEMP.WARN:"CPU"}.
+    - macro: '{$SFOS.UPLINK.WINDOW}'
+      value: 2m
+      description: The Zabbix uplink counts as up if it answered within this window. Keep it shorter than the 3 failed pings (about 3 minutes) that raise a firewall alert.
     - macro: '{$SFOS.VPN.CONTROL}'
       value: '1'
       description: Set to 0 with context, e.g. {$SFOS.VPN.CONTROL:"Branch_A"}=0, to silence one tunnel.
@@ -3350,28 +3352,105 @@ zabbix_export:
       mappings:
       - value: '-1'
         newvalue: no expiry
+  - uuid: 09fd6fe90cc04906b25fe639fd514ec8
+    template: Zabbix Internet Uplink
+    name: Zabbix Internet Uplink
+    description: |-
+      Pings three public addresses from the Zabbix server (or the proxy that monitors the host it is linked to). Link it to one host, e.g. "Zabbix uplink". While all three fail, the "Sophos XGS Firewall SNMP" template suppresses its reachability and data alerts on every firewall, so an outage of the Zabbix server's own internet raises one alert instead of one per firewall.
+      Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
+    groups:
+    - name: Templates/Network devices
+    items:
+    - uuid: d122c832cbbd4d41ba23368d03583bf9
+      name: 'Internet uplink: ping target 1 ({$UPLINK.TARGET.1})'
+      type: SIMPLE
+      key: icmpping[{$UPLINK.TARGET.1}]
+      history: 7d
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: uplink
+    - uuid: 4c0f74290e694bb3b2ef8acf24957c1b
+      name: 'Internet uplink: ping target 2 ({$UPLINK.TARGET.2})'
+      type: SIMPLE
+      key: icmpping[{$UPLINK.TARGET.2}]
+      history: 7d
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: uplink
+    - uuid: fcfb1c0ceef54de6b6d2c1d29f1428f3
+      name: 'Internet uplink: ping target 3 ({$UPLINK.TARGET.3})'
+      type: SIMPLE
+      key: icmpping[{$UPLINK.TARGET.3}]
+      history: 7d
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: uplink
+    - uuid: a6c4db00ba5a43c981161e2bc0d35b68
+      name: 'Internet uplink: up (for firewall templates)'
+      type: CALCULATED
+      key: zabbix.uplink.up
+      delay: 1m
+      history: 1d
+      trends: '0'
+      params: max(last(//icmpping[{$UPLINK.TARGET.1}]),last(//icmpping[{$UPLINK.TARGET.2}]),last(//icmpping[{$UPLINK.TARGET.3}]))
+      description: Stores a value only while at least one ping target answers. Firewall templates count recent values to tell whether the Zabbix server itself has internet access.
+      preprocessing:
+      - type: IN_RANGE
+        parameters:
+        - '1'
+        - '1'
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: uplink
+      - tag: zabbix.uplink
+        value: server
+    macros:
+    - macro: '{$UPLINK.TARGET.1}'
+      value: 1.1.1.1
+      description: First public address to ping.
+    - macro: '{$UPLINK.TARGET.2}'
+      value: 8.8.8.8
+      description: Second public address to ping.
+    - macro: '{$UPLINK.TARGET.3}'
+      value: 9.9.9.9
+      description: Third public address to ping.
+    valuemaps:
+    - uuid: 38aad033c5214be7964e126a5052ede4
+      name: Service state
+      mappings:
+      - value: '0'
+        newvalue: Down
+      - value: '1'
+        newvalue: Up
   triggers:
   - uuid: 2779361f1b7f4d3fb65d0720c53e4efe
-    expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0)
+    expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     name: Unavailable by ICMP ping
     priority: HIGH
-    description: 'Last three ICMP checks failed on the host address and, with {$SFOS.WAN2.CHECK} = 1, on the second WAN address too. Top of the dependency chain: while this is active, every other alert on this firewall is suppressed, and VPN peers that connect to it suppress their tunnel alerts.'
+    description: 'Last three ICMP checks failed on the host address and, with {$SFOS.WAN2.CHECK} = 1, on the second WAN address too. Top of the dependency chain: while this is active, every other alert on this firewall is suppressed, and VPN peers that connect to it suppress their tunnel alerts. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
     tags:
     - tag: scope
       value: availability
   - uuid: 2697a480501b4874a7215bed956567c3
-    expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1'
+    expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
     name: Host address unreachable, reachable on second WAN address
     priority: AVERAGE
-    description: 'The address Zabbix polls (usually WAN1) stopped answering ping, but {$SFOS.WAN2.ADDRESS} still answers: the firewall is up on its second WAN. SNMP goes to the host address, so "No SNMP data collection" is suppressed while this is active.'
+    description: 'The address Zabbix polls (usually WAN1) stopped answering ping, but {$SFOS.WAN2.ADDRESS} still answers: the firewall is up on its second WAN. SNMP goes to the host address, so "No SNMP data collection" is suppressed while this is active. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
     tags:
     - tag: scope
       value: availability
   - uuid: ff6d0811119345408f34e70c26c52808
-    expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping)=1'
+    expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping)=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
     name: Second WAN address unreachable
     priority: WARNING
-    description: '{$SFOS.WAN2.ADDRESS} stopped answering ping while the host address still answers.'
+    description: '{$SFOS.WAN2.ADDRESS} stopped answering ping while the host address still answers. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
     tags:
     - tag: scope
       value: availability
@@ -3381,7 +3460,7 @@ zabbix_export:
     priority: HIGH
     dependencies:
     - name: No SNMP data collection
-      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     tags:
     - tag: scope
       value: ha
@@ -3391,7 +3470,41 @@ zabbix_export:
     priority: HIGH
     dependencies:
     - name: No SNMP data collection
-      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0
+      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     tags:
     - tag: scope
       value: ha
+  - uuid: bf647448c0fa4a599c9fbdf7a668efa5
+    expression: max(/Zabbix Internet Uplink/icmpping[{$UPLINK.TARGET.1}],#3)=0 and max(/Zabbix Internet Uplink/icmpping[{$UPLINK.TARGET.2}],#3)=0 and max(/Zabbix Internet Uplink/icmpping[{$UPLINK.TARGET.3}],#3)=0
+    name: Zabbix server has lost internet access
+    priority: HIGH
+    description: None of the three uplink ping targets answered three times in a row. Monitored firewalls suppress their reachability and data alerts while this is active.
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: eae60942817b4c1496fa6b197296719b
+    expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    name: No SNMP data collection
+    opdata: 'Current state: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: SNMP polling has failed for {$SNMP.TIMEOUT}. Check SNMPv3 credentials, Device access (SNMP) on the zone Zabbix polls from, and any ACL. All SNMP-based alerts depend on this one. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Host address unreachable, reachable on second WAN address
+      expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: f7a85a91c1884b37b8ad7f42f55824c6
+    expression: count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","200")=0 and count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","0")=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    name: 'Sophos REST API: requests failing'
+    opdata: 'Last result: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: 'The last 3 checks of the REST API failed. While it fails, interface discovery keeps the last known names but stops picking up new or removed interfaces. 401: API key wrong or expired (keys last one year). 403: poller IP not under Administration > API access, or the admin profile lacks Network read access. 404: firmware older than v23. Unreachable: check HTTPS device access for the poller. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: availability

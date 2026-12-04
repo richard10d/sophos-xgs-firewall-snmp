@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.9.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.10.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -198,6 +198,7 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$NET.IF.DOWN.TIME}` | 2m | Port must be down this long |
 | `{$NET.IF.CHILD.DOWN.TIME}` | 3m | VLAN window; keep it longer than the port window |
 | `{$SFOS.VPN.CONTROL:"name"}` | 1 | 0 silences one tunnel |
+| `{$SFOS.UPLINK.WINDOW}` | 2m | The Zabbix uplink counts as up if it answered within this time |
 | `{$SFOS.WAN2.ADDRESS}` / `{$SFOS.WAN2.CHECK}` | empty / 0 | Second WAN address of a dual-WAN firewall; set the check to 1 to ping it too |
 | `{$SFOS.VPN.NAME.REGEX}` | `^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$` | Tunnel naming convention: local site, local WAN, peer site, peer WAN |
 | `{$SFOS.VPN.PEER.WINDOW}` | 3m | A peer WAN counts as reachable if it answered ping within this time |
@@ -412,6 +413,18 @@ Menu names are from SFOS v23; confirm them on your firmware. The key only needs 
 | HTTP 401 on *Network interfaces discovery* only, while the status item shows 200 (Zabbix 6.0) | 6.0 masks Secret text macros as `******` in discovery scripts, with or without a proxy | Set `{$SFOS.API.KEY}` to Text on that host. Switch back to Secret text after upgrading to 7.0 or later |
 | forbidden (403) | Poller IP not allowed, or profile too narrow | Check **Allowed IP hosts**, then the profile's Network permission |
 | not found (404) | Firmware older than v23 | Delete the API macros until the firewall is on v23 |
+
+## Zabbix uplink: one alert when Zabbix itself loses internet
+
+If you monitor firewalls over the internet and the Zabbix server (or proxy) loses its connection, every firewall fails at once. The import file includes a second template, **Zabbix Internet Uplink**, that turns this into a single alert.
+
+1. Create a host, for example `Zabbix uplink`, monitored by the same server or proxy that polls your firewalls, and link **Zabbix Internet Uplink**. Zabbix requires an interface for ping checks, so give it one, for example an Agent interface on `127.0.0.1`; the pings go to their own targets, not to that address.
+2. It pings `{$UPLINK.TARGET.1}`, `.2` and `.3` (1.1.1.1, 8.8.8.8 and 9.9.9.9 by default) every minute. *Zabbix server has lost internet access* (High) fires when all three fail three times in a row.
+3. While it is down, every firewall's *Unavailable by ICMP ping*, WAN address alerts, *No SNMP data collection* and *Sophos REST API: requests failing* are suppressed. Each firewall checks this through its *Zabbix uplink: up* item, which counts the uplink as up if it answered within `{$SFOS.UPLINK.WINDOW}` (2 minutes), well before a firewall's 3 failed pings could raise an alert.
+
+Without an uplink host, firewalls behave exactly as before. If your server and proxies use different internet connections, this check covers the connection of the poller that monitors the uplink host only.
+
+Watch the proxy itself too: if a proxy stops, its firewalls go quiet rather than alerting. Use the Zabbix server health template or a proxy "last seen" alert for that.
 
 ## Dual WAN and VPN peers
 

@@ -2,6 +2,12 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.10.0 — 2026-12-03
+
+- New template **Zabbix Internet Uplink** in the same import file: pings three public addresses and alerts *Zabbix server has lost internet access* when all fail.
+- While that uplink is down, each firewall's reachability and data alerts (*Unavailable by ICMP ping*, the WAN address alerts, *No SNMP data collection*, *Sophos REST API: requests failing*) are suppressed, so a Zabbix-side outage raises one alert. New items *Zabbix uplink: monitored* / *up* and macro `{$SFOS.UPLINK.WINDOW}` (2m). No uplink host = unchanged behaviour.
+- *No SNMP data collection* and *Sophos REST API: requests failing* moved to template level, as they now use more than one item; their IDs are unchanged.
+
 ## 1.9.0 — 2026-12-03
 
 - Dual WAN: `{$SFOS.WAN2.ADDRESS}` and `{$SFOS.WAN2.CHECK}`. With the check on, *Unavailable by ICMP ping* fires only if both addresses fail; new alerts *Host address unreachable, reachable on second WAN address* (Average, suppresses *No SNMP data collection*) and *Second WAN address unreachable* (Warning).
