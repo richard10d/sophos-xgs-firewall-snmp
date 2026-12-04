@@ -31,7 +31,7 @@ zabbix_export:
       Hardware (v1.2): CPU/NPU temperature, fans, power supplies and PoE from the SFOS v22+ MIB, discovered per model.
       Format: Zabbix 7.0. Works with SNMPv2c or SNMPv3; credentials live on the host interface.
       Licenses (v1.8): subscriptions the firewall holds are discovered with Warning/High alerts before expiry and High once expired (only if Zabbix saw it active); unsubscribed ones are not discovered. Services: dead/frozen always alerts; set {$SFOS.SERVICE.EXPECTED:"<service>"} = 1 to also alert when a service is not running.
-      VPN peers (v1.9): tunnels named by {$SFOS.VPN.NAME.REGEX} (e.g. SITEA1_SITEB2) suppress their down alert while the peer firewall's WAN address they connect to is unreachable, when that peer is monitored in the same Zabbix.
+      VPN peers (v1.9): tunnels named by {$SFOS.VPN.NAME.REGEX} (e.g. AA1_BB2) suppress their down alert while the peer firewall's WAN address they connect to is unreachable, when that peer is monitored in the same Zabbix.
     groups:
     - name: Templates/Network devices
     items:
@@ -2330,7 +2330,7 @@ zabbix_export:
       lifetime_type: DELETE_AFTER
       lifetime: 7d
       enabled_lifetime_type: DISABLE_NEVER
-      description: 'SFOS-FIREWALL-MIB sfosIPSecVpnTunnelTable. Activated site-to-site and route-based (tunnel-interface) connections only. Tunnel names matching {$SFOS.VPN.NAME.REGEX} (e.g. SITEA1_SITEB2) also get a peer check: the down alert is suppressed while the peer firewall''s WAN address it connects to is unreachable.'
+      description: 'SFOS-FIREWALL-MIB sfosIPSecVpnTunnelTable. Activated site-to-site and route-based (tunnel-interface) connections only. Tunnel names matching {$SFOS.VPN.NAME.REGEX} (e.g. AA1_BB2) also get a peer check: the down alert is suppressed while the peer firewall''s WAN address it connects to is unreachable.'
       item_prototypes:
       - uuid: faaabb57d8524da3a114cc7ee6f117ce
         name: 'VPN {#VPN.NAME}: Connection status'
@@ -2509,7 +2509,7 @@ zabbix_export:
           // sfosIPSecVpnLocalgwPort, e.g. "Port2" or "Port2 - 203.0.113.10" -> "Port2",
           // and {#VPN.PEER.SITE} / {#VPN.PEER.WAN} from the tunnel name (see below).
           // Tunnel names follow {$SFOS.VPN.NAME.REGEX}: local site, local WAN, peer site, peer WAN,
-          // e.g. SITEA1_SITEB2 = from SITEA's WAN1 to SITEB's WAN2. Site codes are compared in upper case.
+          // e.g. AA1_BB2 = from AA's WAN1 to BB's WAN2. Site codes are compared in upper case.
           function parseName(name) {
               var re;
               try { re = new RegExp('{$SFOS.VPN.NAME.REGEX}'); } catch (e) { return null; }
@@ -3088,7 +3088,7 @@ zabbix_export:
       lifetime_type: DELETE_AFTER
       lifetime: 1d
       enabled_lifetime_type: DISABLE_NEVER
-      description: 'Learns this firewall''s site code and WAN numbers from its own tunnel names (e.g. SITEB2_SITEA1 = site SITEB, WAN2) and creates a "WAN n reachable" item per WAN, tagged with the site, for VPN peers to check. Nothing to set up: it follows {$SFOS.VPN.NAME.REGEX}.'
+      description: 'Learns this firewall''s site code and WAN numbers from its own tunnel names (e.g. BB2_AA1 = site BB, WAN2) and creates a "WAN n reachable" item per WAN, tagged with the site, for VPN peers to check. Nothing to set up: it follows {$SFOS.VPN.NAME.REGEX}.'
       item_prototypes:
       - uuid: b0570ec714644d1f89782939a699c17d
         name: 'VPN site {#SITE}: WAN{#WAN} reachable (for peers)'
@@ -3118,11 +3118,11 @@ zabbix_export:
         parameters:
         - |
           // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
-          // Reads this firewall's own tunnel names ({$SFOS.VPN.NAME.REGEX}, e.g. SITEA1_SITEB2) to learn its site
-          // code (SITEA) and the WAN numbers its tunnels use (1). One row per WAN; the site is the code most
+          // Reads this firewall's own tunnel names ({$SFOS.VPN.NAME.REGEX}, e.g. AA1_BB2) to learn its site
+          // code (AA) and the WAN numbers its tunnels use (1). One row per WAN; the site is the code most
           // tunnels use. Peers look these items up by site tag to tell whether this firewall's WAN is up.
           // Tunnel names follow {$SFOS.VPN.NAME.REGEX}: local site, local WAN, peer site, peer WAN,
-          // e.g. SITEA1_SITEB2 = from SITEA's WAN1 to SITEB's WAN2. Site codes are compared in upper case.
+          // e.g. AA1_BB2 = from AA's WAN1 to BB's WAN2. Site codes are compared in upper case.
           function parseName(name) {
               var re;
               try { re = new RegExp('{$SFOS.VPN.NAME.REGEX}'); } catch (e) { return null; }
@@ -3258,7 +3258,7 @@ zabbix_export:
       description: Regex of connection names to skip.
     - macro: '{$SFOS.VPN.NAME.REGEX}'
       value: ^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$
-      description: 'Tunnel naming convention, with four groups in order: local site, local WAN, peer site, peer WAN. Default matches SITEA1_SITEB2 (SITEA WAN1 to SITEB WAN2). Avoid quotes and backslashes.'
+      description: 'Tunnel naming convention, with four groups in order: local site, local WAN, peer site, peer WAN. Default matches AA1_BB2 (AA WAN1 to BB WAN2). Avoid quotes and backslashes.'
     - macro: '{$SFOS.VPN.PARENT.CHECK}'
       value: '1'
       description: 1 = tie tunnel alerts to the local gateway interface. 0 (host or per tunnel with context) = plain tunnel-down alert.

@@ -11,7 +11,7 @@ Updating in place keeps history: item keys don't change between versions, except
 ## 1.9.0 — 2026-12-03
 
 - Dual WAN: `{$SFOS.WAN2.ADDRESS}` and `{$SFOS.WAN2.CHECK}`. With the check on, *Unavailable by ICMP ping* fires only if both addresses fail; new alerts *Host address unreachable, reachable on second WAN address* (Average, suppresses *No SNMP data collection*) and *Second WAN address unreachable* (Warning).
-- VPN peers: tunnels named by `{$SFOS.VPN.NAME.REGEX}` (default like `SITEA1_SITEB2`) suppress their down alert while the peer firewall's WAN address they connect to is unreachable, when that peer is monitored in the same Zabbix. New *VPN site WAN discovery* rule and per-tunnel *Peer ... monitored* / *reachable* items; tunnels not following the convention are unchanged.
+- VPN peers: tunnels named by `{$SFOS.VPN.NAME.REGEX}` (default like `AA1_BB2`) suppress their down alert while the peer firewall's WAN address they connect to is unreachable, when that peer is monitored in the same Zabbix. New *VPN site WAN discovery* rule and per-tunnel *Peer ... monitored* / *reachable* items; tunnels not following the convention are unchanged.
 - `set_snmpv3_interface.py --set-macros` also asks for the second WAN address.
 
 ## 1.8.2 — 2026-12-03
@@ -20,7 +20,7 @@ Updating in place keeps history: item keys don't change between versions, except
 
 ## 1.8.1 — 2026-12-03
 
-- The `interface` tag on interface, tunnel and zone items and their alerts now shows the name assigned on the firewall with the port in brackets, e.g. `SITEA1_SITEC1 (xfrm6)`, instead of only the hardware name. Interfaces that aren't renamed, or hosts without `{$SFOS.API.URL}`, still show the hardware name. Update any action conditions or filters that match this tag.
+- The `interface` tag on interface, tunnel and zone items and their alerts now shows the name assigned on the firewall with the port in brackets, e.g. `AA1_CC1 (xfrm6)`, instead of only the hardware name. Interfaces that aren't renamed, or hosts without `{$SFOS.API.URL}`, still show the hardware name. Update any action conditions or filters that match this tag.
 
 ## 1.8.0 — 2026-12-03
 

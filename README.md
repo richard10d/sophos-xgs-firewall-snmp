@@ -438,12 +438,12 @@ Watch the proxy itself too: if a proxy stops, its firewalls go quiet rather than
 
 Without these macros, a firewall behaves as before: one address, one ping.
 
-**VPN peers.** When a tunnel's peer is another firewall monitored in the same Zabbix, its *Tunnel down* alert is suppressed while the peer's WAN address it connects to is unreachable; the peer's own alert is the one you get. This works from tunnel names, with nothing to set per host, using the convention in `{$SFOS.VPN.NAME.REGEX}`: local site, local WAN, peer site, peer WAN. The default matches names like `SITEA1_SITEB2`: from SITEA's WAN1 to SITEB's WAN2.
+**VPN peers.** When a tunnel's peer is another firewall monitored in the same Zabbix, its *Tunnel down* alert is suppressed while the peer's WAN address it connects to is unreachable; the peer's own alert is the one you get. This works from tunnel names, with nothing to set per host, using the convention in `{$SFOS.VPN.NAME.REGEX}`: local site, local WAN, peer site, peer WAN. The default matches names like `AA1_BB2`: the letters are a site code and the digit is that site's WAN number, so `AA1_BB2` runs from site AA's WAN1 to site BB's WAN2.
 
-- Each firewall learns its own site code and WANs from its own tunnel names (*VPN site WAN discovery*); SITEB's tunnels `SITEB2_SITEA1` and `SITEB1_SITEA2` make it site SITEB with WAN1 and WAN2. It then publishes *VPN site SITEB: WAN2 reachable (for peers)*, which stores a value only while that address answers ping.
-- On SITEA, tunnel `SITEA1_SITEB2` gets two items: *Peer SITEB WAN2 monitored* (how many firewalls report site SITEB WAN2) and *Peer SITEB WAN2 reachable* (whether that address answered within `{$SFOS.VPN.PEER.WINDOW}`, 3 minutes). Its tunnel alert becomes *Tunnel down (gateway Port2 and peer SITEB WAN2 are up)*.
+- Each firewall learns its own site code and WANs from its own tunnel names (*VPN site WAN discovery*); BB's tunnels `BB2_AA1` and `BB1_AA2` make it site BB with WAN1 and WAN2. It then publishes *VPN site BB: WAN2 reachable (for peers)*, which stores a value only while that address answers ping.
+- On AA, tunnel `AA1_BB2` gets two items: *Peer BB WAN2 monitored* (how many firewalls report site BB WAN2) and *Peer BB WAN2 reachable* (whether that address answered within `{$SFOS.VPN.PEER.WINDOW}`, 3 minutes). Its tunnel alert becomes *Tunnel down (gateway Port2 and peer BB WAN2 are up)*.
 - WAN1 is the host address Zabbix polls; WAN2 is `{$SFOS.WAN2.ADDRESS}`. Until a peer has a second WAN address set, its WAN2 follows its host address.
-- Tunnels whose names don't follow the convention, and tunnels to peers not monitored in this Zabbix (for example `SITEA1_SITEC1` when SITEC isn't a host here), keep the normal alert.
+- Tunnels whose names don't follow the convention, and tunnels to peers not monitored in this Zabbix (for example `AA1_CC1` when CC isn't a host here), keep the normal alert.
 - Site codes are compared in upper case. If a firewall's tunnels use more than one local code, the most common one is its site.
 - If your naming differs, change `{$SFOS.VPN.NAME.REGEX}`; it must have four groups in that order. Avoid quotes and backslashes in it.
 
