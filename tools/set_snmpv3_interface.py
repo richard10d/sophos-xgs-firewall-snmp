@@ -29,8 +29,9 @@ Safety:
     matching SNMPv3 user goes unavailable until it does.
 
 With --set-macros --apply, it first sets each host's macros: it asks for
-{$SNMPV3_SECURITYNAME}, {$SNMPV3_AUTHPASS}, {$SNMPV3_PRIVATEPASS} and {$SFOS.API.KEY}, and
-builds {$SFOS.API.URL} itself as https://<the interface's DNS name or IP>:<port>, using
+{$SNMPV3_SECURITYNAME}, {$SNMPV3_AUTHPASS}, {$SNMPV3_PRIVATEPASS}, {$SFOS.API.KEY} and an
+optional second WAN address ({$SFOS.WAN2.ADDRESS}; entering one also sets {$SFOS.WAN2.CHECK} = 1),
+and builds {$SFOS.API.URL} itself as https://<the interface's DNS name or IP>:<port>, using
 whichever address "Connect to" uses and the host's {$SFOS.API.PORT} (or --api-port, 4444).
 Passphrases and the API key are typed at hidden prompts and saved as Secret text; they are
 never shown or written to the backup file. Press Enter to keep a macro as it is. On Zabbix
@@ -59,7 +60,7 @@ import sys
 import urllib.error
 import urllib.request
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 DEFAULT_TEMPLATE = 'Sophos XGS Firewall SNMP'
 INTERFACE_TYPE_SNMP = 2
 # Values from ui/include/defines.inc.php; the same in Zabbix 6.0, 7.0 and 8.0.
@@ -77,6 +78,7 @@ HOST_MACROS = [
     ('{$SFOS.API.KEY}', 'Sophos REST API key (Enter = none)', True),
 ]
 API_URL = '{$SFOS.API.URL}'   # not asked for: built from the host's SNMP interface address
+WAN2_ADDRESS, WAN2_CHECK = '{$SFOS.WAN2.ADDRESS}', '{$SFOS.WAN2.CHECK}'
 FIELDS = ['version', 'contextname', 'securityname', 'securitylevel', 'authprotocol', 'authpassphrase',
           'privprotocol', 'privpassphrase', 'bulk']
 
@@ -199,9 +201,13 @@ def set_host_macros(api, host, zver, iface, default_port):
     else:
         values[API_URL] = ''
         print('    %s not set: the SNMP interface has no address' % API_URL)
+    have2 = (existing.get(WAN2_ADDRESS) or {}).get('value')
+    wan2 = ask('Second WAN address, public IP or DNS name (Enter = %s)' % ('keep ' + have2 if have2 else 'none'), False)
+    values[WAN2_ADDRESS] = wan2
+    values[WAN2_CHECK] = '1' if wan2 else ''
     url_set = bool(url) or bool((existing.get(API_URL) or {}).get('value'))
     changed = []
-    for macro, _prompt, secret in HOST_MACROS + [(API_URL, '', False)]:
+    for macro, _prompt, secret in HOST_MACROS + [(API_URL, '', False), (WAN2_ADDRESS, '', False), (WAN2_CHECK, '', False)]:
         value = values[macro]
         if not value:
             continue

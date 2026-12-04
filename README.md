@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.8.2 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.9.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -198,6 +198,9 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$NET.IF.DOWN.TIME}` | 2m | Port must be down this long |
 | `{$NET.IF.CHILD.DOWN.TIME}` | 3m | VLAN window; keep it longer than the port window |
 | `{$SFOS.VPN.CONTROL:"name"}` | 1 | 0 silences one tunnel |
+| `{$SFOS.WAN2.ADDRESS}` / `{$SFOS.WAN2.CHECK}` | empty / 0 | Second WAN address of a dual-WAN firewall; set the check to 1 to ping it too |
+| `{$SFOS.VPN.NAME.REGEX}` | `^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$` | Tunnel naming convention: local site, local WAN, peer site, peer WAN |
+| `{$SFOS.VPN.PEER.WINDOW}` | 3m | A peer WAN counts as reachable if it answered ping within this time |
 | `{$SFOS.SERVICE.EXPECTED:"ips"}` | 0 | 1 = alert when that service isn't running. Contexts: dns, ha, ips, sslvpn, ipsec, database, network |
 | `{$SFOS.SERVICE.DOWN.TIME}` | 15m | How long an expected service may be not running before it alerts |
 | `{$SFOS.LIC.EXPIRY.WARN}` / `{$SFOS.LIC.EXPIRY.CRIT}` | 30 / 7 | Days before expiry for the Warning / High license alerts |
@@ -409,6 +412,27 @@ Menu names are from SFOS v23; confirm them on your firmware. The key only needs 
 | HTTP 401 on *Network interfaces discovery* only, while the status item shows 200 (Zabbix 6.0) | 6.0 masks Secret text macros as `******` in discovery scripts, with or without a proxy | Set `{$SFOS.API.KEY}` to Text on that host. Switch back to Secret text after upgrading to 7.0 or later |
 | forbidden (403) | Poller IP not allowed, or profile too narrow | Check **Allowed IP hosts**, then the profile's Network permission |
 | not found (404) | Firmware older than v23 | Delete the API macros until the firewall is on v23 |
+
+## Dual WAN and VPN peers
+
+**Dual-WAN firewalls.** Set `{$SFOS.WAN2.ADDRESS}` to the firewall's second public address and `{$SFOS.WAN2.CHECK}` to `1` (`tools/set_snmpv3_interface.py --set-macros` asks for it). Zabbix then pings both addresses:
+
+| Situation | Alert |
+| --- | --- |
+| Both addresses fail | *Unavailable by ICMP ping* (High); everything else on the firewall, and its VPN peers' tunnel alerts, are suppressed |
+| Host address fails, second answers | *Host address unreachable, reachable on second WAN address* (Average); *No SNMP data collection* is suppressed, since SNMP goes to the host address |
+| Second address fails, host address answers | *Second WAN address unreachable* (Warning) |
+
+Without these macros, a firewall behaves as before: one address, one ping.
+
+**VPN peers.** When a tunnel's peer is another firewall monitored in the same Zabbix, its *Tunnel down* alert is suppressed while the peer's WAN address it connects to is unreachable; the peer's own alert is the one you get. This works from tunnel names, with nothing to set per host, using the convention in `{$SFOS.VPN.NAME.REGEX}`: local site, local WAN, peer site, peer WAN. The default matches names like `SITEA1_SITEB2`: from SITEA's WAN1 to SITEB's WAN2.
+
+- Each firewall learns its own site code and WANs from its own tunnel names (*VPN site WAN discovery*); SITEB's tunnels `SITEB2_SITEA1` and `SITEB1_SITEA2` make it site SITEB with WAN1 and WAN2. It then publishes *VPN site SITEB: WAN2 reachable (for peers)*, which stores a value only while that address answers ping.
+- On SITEA, tunnel `SITEA1_SITEB2` gets two items: *Peer SITEB WAN2 monitored* (how many firewalls report site SITEB WAN2) and *Peer SITEB WAN2 reachable* (whether that address answered within `{$SFOS.VPN.PEER.WINDOW}`, 3 minutes). Its tunnel alert becomes *Tunnel down (gateway Port2 and peer SITEB WAN2 are up)*.
+- WAN1 is the host address Zabbix polls; WAN2 is `{$SFOS.WAN2.ADDRESS}`. Until a peer has a second WAN address set, its WAN2 follows its host address.
+- Tunnels whose names don't follow the convention, and tunnels to peers not monitored in this Zabbix (for example `SITEA1_SITEC1` when SITEC isn't a host here), keep the normal alert.
+- Site codes are compared in upper case. If a firewall's tunnels use more than one local code, the most common one is its site.
+- If your naming differs, change `{$SFOS.VPN.NAME.REGEX}`; it must have four groups in that order. Avoid quotes and backslashes in it.
 
 ## Services and licenses
 

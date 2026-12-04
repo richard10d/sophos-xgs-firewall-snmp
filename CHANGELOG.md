@@ -2,6 +2,12 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.9.0 — 2026-12-03
+
+- Dual WAN: `{$SFOS.WAN2.ADDRESS}` and `{$SFOS.WAN2.CHECK}`. With the check on, *Unavailable by ICMP ping* fires only if both addresses fail; new alerts *Host address unreachable, reachable on second WAN address* (Average, suppresses *No SNMP data collection*) and *Second WAN address unreachable* (Warning).
+- VPN peers: tunnels named by `{$SFOS.VPN.NAME.REGEX}` (default like `SITEA1_SITEB2`) suppress their down alert while the peer firewall's WAN address they connect to is unreachable, when that peer is monitored in the same Zabbix. New *VPN site WAN discovery* rule and per-tunnel *Peer ... monitored* / *reachable* items; tunnels not following the convention are unchanged.
+- `set_snmpv3_interface.py --set-macros` also asks for the second WAN address.
+
 ## 1.8.2 — 2026-12-03
 
 - *License X has expired* fires only for licenses Zabbix saw subscribed or in trial within `{$SFOS.LIC.ACTIVE.LOOKBACK}` (new macro, 365d). Licenses already expired when first discovered no longer alert. License status history is kept 400 days, storing an unchanged status once a day.
