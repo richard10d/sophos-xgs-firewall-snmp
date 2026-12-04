@@ -12,7 +12,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.10.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.11.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -28,7 +28,7 @@ zabbix_export:
       Interfaces are keyed by name, not ifIndex, so history survives renumbering when xfrm interfaces come and go.
       xfrm interfaces get traffic graphs only, named as on the firewall when renamed there; tunnel state is alerted by connection name.
       Interface names (v1.3): set {$SFOS.API.URL} and {$SFOS.API.KEY} on a v23 firewall to label interfaces with the names assigned on the firewall and detect WAN ports by zone.
-      Zone tracking (v1.4.1): with only {$SFOS.API.KEY} set, each enabled interface has a Zone item and a Warning when its zone changes, polled every {$SFOS.API.INTERVAL}.
+      Zone tracking (v1.4.1): with only {$SFOS.API.KEY} set, each enabled (admin-up) interface has a Zone item and a Warning when its zone changes, polled every {$SFOS.API.INTERVAL}.
       Hardware (v1.2): CPU/NPU temperature, fans, power supplies and PoE from the SFOS v22+ MIB, discovered per model.
       Format: Zabbix 6.0. Works with SNMPv2c or SNMPv3; credentials live on the host interface.
       Licenses (v1.8): subscriptions the firewall holds are discovered with Warning/High alerts before expiry and High once expired (only if Zabbix saw it active); unsubscribed ones are not discovered. Services: dead/frozen always alerts; set {$SFOS.SERVICE.EXPECTED:"<service>"} = 1 to also alert when a service is not running.
@@ -709,7 +709,7 @@ zabbix_export:
         var list = [];
         for (var j = 0; j < order.length; j++) { list.push(rows[order[j]]); }
         return out(200, zones, list);
-      description: One REST API call per interval (GET network-interfaces) to https://{HOST.CONN}:{$SFOS.API.PORT}, or {$SFOS.API.URL} when set. Feeds the API status item and the interface zone discovery. Not stored itself.
+      description: One REST API call per interval (GET network-interfaces) to https://{HOST.CONN}:{$SFOS.API.PORT}, or {$SFOS.API.URL} when set. Feeds the API status item and the interface zone items. Not stored itself.
       timeout: 10s
       parameters:
       - name: host
@@ -1845,12 +1845,13 @@ zabbix_export:
         parameters:
         - |
           // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
-          // Used by both interface discovery rules.
+          // Used by all three interface discovery rules (interfaces, xfrm tunnels, zones).
           // 1. Adds {#IFPARENT}, {#IFROLE} and {#IFVLAN} so VLAN sub-interfaces (Port2.10)
           //    can be tied to their physical parent (Port2).
           // 2. When {$SFOS.API.URL} and {$SFOS.API.KEY} are set on the host, reads the
           //    interface names assigned on the firewall from the SFOS v23 REST API and
-          //    adds {#IFLABEL}, {#IFPARENT.LABEL} and {#IFZONE}. Item keys stay on the
+          //    adds {#IFLABEL}, {#IFPARENT.LABEL}, {#IFZONE}, {#IFAPITYPE} and {#IFENABLED}.
+          //    {#API.KEY.SET} is 1 when {$SFOS.API.KEY} is set. Item keys stay on the
           //    hardware name, so renaming a port on the firewall never breaks history.
           var API_URL = '{$SFOS.API.URL}';
           var API_KEY = '{$SFOS.API.KEY}';
@@ -1913,7 +1914,9 @@ zabbix_export:
                   if (map[hw] && src[hw] !== 'vlan' && type === 'vlan') { continue; }
                   map[hw] = {
                       name: String(it.name || '').replace(/^\s+|\s+$/g, ''),
-                      zone: String((it.zone && it.zone.name) || 'none')
+                      zone: String((it.zone && it.zone.name) || 'none'),
+                      type: type,
+                      enabled: (it.enabled === false || String(it.enabled).toLowerCase() === 'false') ? '0' : '1'
                   };
                   src[hw] = type;
               }
@@ -1941,6 +1944,9 @@ zabbix_export:
               rows[r]['{#IFLABEL}'] = label(name, map, rows[r]['{#IFALIAS}']);
               rows[r]['{#IFPARENT.LABEL}'] = label(parent, map, '');
               rows[r]['{#IFZONE}'] = map[name] ? map[name].zone : '';
+              rows[r]['{#IFAPITYPE}'] = map[name] ? map[name].type : '';
+              rows[r]['{#IFENABLED}'] = map[name] ? map[name].enabled : '1';
+              rows[r]['{#API.KEY.SET}'] = configured(API_KEY) ? '1' : '0';
           }
           return JSON.stringify(rows);
       overrides:
@@ -2020,21 +2026,35 @@ zabbix_export:
           history: 35d
     - uuid: 0a2cf566fece47479ca2be4e4443c953
       name: Interface zones discovery (REST API)
-      type: DEPENDENT
+      type: SNMP_AGENT
+      snmp_oid: discovery[{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFDESCR},1.3.6.1.2.1.2.2.1.2]
       key: sfos.zone.discovery
-      delay: '0'
+      delay: 1h
       filter:
         evaltype: AND
         conditions:
-        - macro: '{#IFTYPE}'
-          value: '{$SFOS.ZONE.IFTYPE.NOT_MATCHES}'
-          operator: NOT_MATCHES_REGEX
+        - macro: '{#API.KEY.SET}'
+          value: ^1$
           formulaid: A
+        - macro: '{#IFADMINSTATUS}'
+          value: '{$NET.IF.IFADMINSTATUS.MATCHES}'
+          formulaid: B
         - macro: '{#IFENABLED}'
           value: ^1$
-          formulaid: B
-      lifetime: 7d
-      description: Enabled interfaces as listed by the SFOS v23 REST API poll, named as on the firewall. Needs only {$SFOS.API.KEY}. If the API fails, this rule keeps its items until the API answers again.
+          formulaid: C
+        - macro: '{#IFNAME}'
+          value: '{$NET.IF.IFNAME.MATCHES}'
+          formulaid: D
+        - macro: '{#IFNAME}'
+          value: '{$NET.IF.IFNAME.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: E
+        - macro: '{#IFAPITYPE}'
+          value: '{$SFOS.ZONE.IFTYPE.NOT_MATCHES}'
+          operator: NOT_MATCHES_REGEX
+          formulaid: F
+      lifetime: '0'
+      description: 'Zone tracking for enabled interfaces only: admin-up over SNMP (and not marked disabled in the REST API when {$SFOS.API.URL} is set), using the same name filters as Network interfaces discovery; xfrm tunnels excluded. Runs only where {$SFOS.API.KEY} is set; the zone values come from the REST API poll. When an interface is disabled, its zone item is removed at the next discovery. Names as on the firewall need {$SFOS.API.URL}.'
       item_prototypes:
       - uuid: a8be74f4d24a4a92875355c622653edd
         name: 'Interface {#IFLABEL}: Zone'
@@ -2075,16 +2095,115 @@ zabbix_export:
             value: security
           - tag: interface
             value: '{#IFLABEL}'
-      master_item:
-        key: sfos.api.interfaces
       preprocessing:
-      - type: JSONPATH
+      - type: JAVASCRIPT
         parameters:
-        - $.interfaces
-        error_handler: DISCARD_VALUE
-      - type: DISCARD_UNCHANGED_HEARTBEAT
-        parameters:
-        - 1h
+        - |
+          // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
+          // Used by all three interface discovery rules (interfaces, xfrm tunnels, zones).
+          // 1. Adds {#IFPARENT}, {#IFROLE} and {#IFVLAN} so VLAN sub-interfaces (Port2.10)
+          //    can be tied to their physical parent (Port2).
+          // 2. When {$SFOS.API.URL} and {$SFOS.API.KEY} are set on the host, reads the
+          //    interface names assigned on the firewall from the SFOS v23 REST API and
+          //    adds {#IFLABEL}, {#IFPARENT.LABEL}, {#IFZONE}, {#IFAPITYPE} and {#IFENABLED}.
+          //    {#API.KEY.SET} is 1 when {$SFOS.API.KEY} is set. Item keys stay on the
+          //    hardware name, so renaming a port on the firewall never breaks history.
+          var API_URL = '{$SFOS.API.URL}';
+          var API_KEY = '{$SFOS.API.KEY}';
+
+          function configured(v) {
+              return v.length > 0 && v.indexOf('{$') !== 0;
+          }
+
+          function apiInterfaces() {
+              var base = API_URL.replace(/\/+$/, '') + '/api/firewall-config/v1/network/interfaces/network-interfaces';
+              var req = new HttpRequest();
+              req.addHeader('Accept: application/json');
+              req.addHeader('Authorization: Bearer ' + API_KEY);
+              var all = [];
+              for (var page = 1; page <= 20; page++) {
+                  var body;
+                  try {
+                      body = req.get(base + '?page=' + page + '&pageSize=100');
+                  } catch (e) {
+                      throw 'Sophos REST API unreachable at ' + API_URL + ': ' + e;
+                  }
+                  var status = req.getStatus();
+                  if (status !== 200) {
+                      throw 'Sophos REST API returned HTTP ' + status + ' from ' + API_URL +
+                          (status === 401 ? ' (API key wrong or expired)' : '') +
+                          (status === 403 ? ' (poller IP not allowed under Administration > API access, or admin profile lacks Network read access)' : '') +
+                          (status === 404 ? ' (REST API needs SFOS v23 or later)' : '');
+                  }
+                  var data;
+                  try {
+                      data = JSON.parse(body);
+                  } catch (e) {
+                      throw 'Sophos REST API returned a response that is not JSON';
+                  }
+                  var items = Array.isArray(data) ? data : (data.items || []);
+                  for (var i = 0; i < items.length; i++) {
+                      all.push(items[i]);
+                  }
+                  var size = (data.pages && data.pages.size > 0) ? data.pages.size : 100;
+                  if (Array.isArray(data) || items.length < size) {
+                      return all;
+                  }
+              }
+              return all;
+          }
+
+          function nameMap(list) {
+              var map = {}, src = {};
+              for (var i = 0; i < list.length; i++) {
+                  var it = list[i] || {};
+                  var hw = String(it.hardwareName || '');
+                  var type = String(it.type || '');
+                  if (type === 'vlan' && hw.indexOf('.') < 0) {
+                      var vid = it.vlanId || it.vlanID || (it.vlan && it.vlan.id);
+                      if (!vid) { continue; }
+                      hw = hw + '.' + vid;
+                  }
+                  if (!hw) { continue; }
+                  // a VLAN entry must never relabel its physical parent
+                  if (map[hw] && src[hw] !== 'vlan' && type === 'vlan') { continue; }
+                  map[hw] = {
+                      name: String(it.name || '').replace(/^\s+|\s+$/g, ''),
+                      zone: String((it.zone && it.zone.name) || 'none'),
+                      type: type,
+                      enabled: (it.enabled === false || String(it.enabled).toLowerCase() === 'false') ? '0' : '1'
+                  };
+                  src[hw] = type;
+              }
+              return map;
+          }
+
+          function label(ifname, map, alias) {
+              var shown = (map[ifname] && map[ifname].name) || String(alias || '').replace(/^\s+|\s+$/g, '');
+              return (shown && shown !== ifname) ? shown + ' (' + ifname + ')' : ifname;
+          }
+
+          var raw = JSON.parse(value);
+          var rows = Array.isArray(raw) ? raw : (raw.data || []);
+          var map = {};
+          if (configured(API_URL) && configured(API_KEY)) {
+              map = nameMap(apiInterfaces());
+          }
+          for (var r = 0; r < rows.length; r++) {
+              var name = String(rows[r]['{#IFNAME}'] || rows[r]['{#IFDESCR}'] || '');
+              var m = name.match(/^(.+)\.(\d+)$/);
+              var parent = m ? m[1] : name;
+              rows[r]['{#IFPARENT}'] = parent;
+              rows[r]['{#IFVLAN}'] = m ? m[2] : '';
+              rows[r]['{#IFROLE}'] = m ? 'vlan' : 'port';
+              rows[r]['{#IFLABEL}'] = label(name, map, rows[r]['{#IFALIAS}']);
+              rows[r]['{#IFPARENT.LABEL}'] = label(parent, map, '');
+              rows[r]['{#IFZONE}'] = map[name] ? map[name].zone : '';
+              rows[r]['{#IFAPITYPE}'] = map[name] ? map[name].type : '';
+              rows[r]['{#IFENABLED}'] = map[name] ? map[name].enabled : '1';
+              rows[r]['{#API.KEY.SET}'] = configured(API_KEY) ? '1' : '0';
+          }
+          return JSON.stringify(rows);
     - uuid: 96475d0e23424228a124116e2b832a1c
       name: Tunnel interfaces (xfrm) traffic discovery
       type: SNMP_AGENT
@@ -2159,12 +2278,13 @@ zabbix_export:
         parameters:
         - |
           // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
-          // Used by both interface discovery rules.
+          // Used by all three interface discovery rules (interfaces, xfrm tunnels, zones).
           // 1. Adds {#IFPARENT}, {#IFROLE} and {#IFVLAN} so VLAN sub-interfaces (Port2.10)
           //    can be tied to their physical parent (Port2).
           // 2. When {$SFOS.API.URL} and {$SFOS.API.KEY} are set on the host, reads the
           //    interface names assigned on the firewall from the SFOS v23 REST API and
-          //    adds {#IFLABEL}, {#IFPARENT.LABEL} and {#IFZONE}. Item keys stay on the
+          //    adds {#IFLABEL}, {#IFPARENT.LABEL}, {#IFZONE}, {#IFAPITYPE} and {#IFENABLED}.
+          //    {#API.KEY.SET} is 1 when {$SFOS.API.KEY} is set. Item keys stay on the
           //    hardware name, so renaming a port on the firewall never breaks history.
           var API_URL = '{$SFOS.API.URL}';
           var API_KEY = '{$SFOS.API.KEY}';
@@ -2227,7 +2347,9 @@ zabbix_export:
                   if (map[hw] && src[hw] !== 'vlan' && type === 'vlan') { continue; }
                   map[hw] = {
                       name: String(it.name || '').replace(/^\s+|\s+$/g, ''),
-                      zone: String((it.zone && it.zone.name) || 'none')
+                      zone: String((it.zone && it.zone.name) || 'none'),
+                      type: type,
+                      enabled: (it.enabled === false || String(it.enabled).toLowerCase() === 'false') ? '0' : '1'
                   };
                   src[hw] = type;
               }
@@ -2255,6 +2377,9 @@ zabbix_export:
               rows[r]['{#IFLABEL}'] = label(name, map, rows[r]['{#IFALIAS}']);
               rows[r]['{#IFPARENT.LABEL}'] = label(parent, map, '');
               rows[r]['{#IFZONE}'] = map[name] ? map[name].zone : '';
+              rows[r]['{#IFAPITYPE}'] = map[name] ? map[name].type : '';
+              rows[r]['{#IFENABLED}'] = map[name] ? map[name].enabled : '1';
+              rows[r]['{#API.KEY.SET}'] = configured(API_KEY) ? '1' : '0';
           }
           return JSON.stringify(rows);
     - uuid: d8ca4bfe510c4cb39c21d9ceb327a236

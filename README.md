@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.10.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.11.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -338,7 +338,7 @@ What each macro turns on:
 
 | Set on the host | You get |
 | --- | --- |
-| `{$SFOS.API.KEY}` only | API health alerts and zone tracking. The poll reaches the firewall at the host's interface address on `{$SFOS.API.PORT}` (4444) |
+| `{$SFOS.API.KEY}` only | API health alerts and zone tracking on enabled interfaces. The poll reaches the firewall at the host's interface address on `{$SFOS.API.PORT}` (4444) |
 | `{$SFOS.API.KEY}` + `{$SFOS.API.URL}` | Also the assigned names on every interface item, including tunnel (xfrm) interfaces you renamed on the firewall, and WAN ports found by zone |
 
 Why names need the URL: names are set when the *Network interfaces discovery* rule runs, inside its preprocessing script. Zabbix gives those scripts user macros only, not the host's address (true from 6.0 through the current 8.0 code). Script items, like the API poll, do get the address, which is why everything else works with the key alone.
@@ -350,8 +350,8 @@ How it works:
 - Interfaces in the WAN zone get WAN usage items automatically (see *WAN usage reporting*).
 - *Sophos REST API: interface data* makes one API call every `{$SFOS.API.INTERVAL}` (5 minutes). It isn't stored; it feeds two things:
     - *Sophos REST API status*. A Warning fires after 3 failed polls in a row.
-    - The *Interface zones discovery (REST API)* rule, which creates a *Zone* item for each enabled interface the firewall lists (xfrm tunnels excluded), named as on the firewall. When an interface's zone changes, "Interface LAN (Port1): Zone changed (now DMZ)" fires at Warning. It doesn't close itself: acknowledge and close it once the change is confirmed. The previous zone is in the item's history (kept 365 days).
-- An API outage pauses the zone items and keeps them; it never raises a zone alert. Removing the key removes them after 7 days.
+    - The *Zone* items. The *Interface zones discovery (REST API)* rule creates one for each **enabled** interface: admin-up over SNMP, and not marked disabled in the REST API when `{$SFOS.API.URL}` is set. It uses the same name filters as *Network interfaces discovery* and leaves out xfrm tunnels. Disabled ports (for example unused Port5–Port8) get no zone item, and when you disable an interface its zone item is removed at the next hourly discovery, along with its zone history. When an interface's zone changes, "Interface LAN (Port1): Zone changed (now DMZ)" fires at Warning. It doesn't close itself: acknowledge and close it once the change is confirmed. The previous zone is in the item's history (kept 365 days).
+- An API outage pauses the zone items and keeps them; it never raises a zone alert. Removing the key removes them at the next discovery.
 - If the API fails, the discovery rule shows the error in its Info column and keeps the last names. While it fails, new or removed interfaces aren't picked up, which is why the status alert exists.
 
 Hosts without the API key behave exactly as before, apart from the fixed names.
@@ -361,7 +361,7 @@ Hosts without the API key behave exactly as before, apart from the fixed names.
 - SFOS v23.0 or later. The REST API doesn't exist on v22.
 - The LAN IP of the Zabbix server or proxy that polls this firewall (example 172.16.1.20).
 - A password manager entry for this firewall to hold the API key. The key is shown once, when it's created.
-- Your Zabbix version. Zabbix 6.0 passes Secret text macros to discovery scripts as `******`, so on 6.0 the key macro must be Text if you set `{$SFOS.API.URL}` for interface names. The API poll and zone tracking work with Secret text on any version.
+- Your Zabbix version. Zabbix 6.0 passes Secret text macros to discovery scripts as `******`, so on 6.0 the key macro must be Text if you set `{$SFOS.API.URL}` for interface names. Without the URL, the API poll and zone tracking work with Secret text on any version.
 
 ### Steps: Sophos Firewall
 
@@ -386,12 +386,12 @@ Menu names are from SFOS v23; confirm them on your firmware. The key only needs 
 | `{$SFOS.API.URL}` | Text, optional | `https://172.16.1.4:4444`, only if you want assigned names on all interface items |
 | `{$SFOS.API.PORT}` | Text, optional | only if the web admin port isn't 4444 |
 
-2. Run **Execute now** on *Sophos REST API: interface data* (from the host's Items list), then on *Network interfaces discovery* if you set the URL. New and renamed items can take a few minutes to appear.
+2. Run **Execute now** on *Sophos REST API: interface data* (from the host's Items list), then on *Interface zones discovery (REST API)*, and on *Network interfaces discovery* if you set the URL. New and renamed items can take a few minutes to appear.
 
 ### Verification
 
 1. Latest data, item **Sophos REST API status**: shows **OK (200)**.
-2. Each interface the firewall knows has a *Zone* item, e.g. "Interface LAN (Port1): Zone" = LAN. Interfaces with no zone show "none".
+2. Each enabled interface has a *Zone* item, e.g. "Interface LAN (Port1): Zone" = LAN. Interfaces with no zone show "none".
 3. The host's Discovery rules list: *Network interfaces discovery* has no red icon in **Info**.
 4. Item names match the names on the firewall, e.g. "Interface LAN (Port1)". Ports you haven't renamed show just "Port3".
 5. If the WAN port is in the WAN zone, its WAN usage items exist (filter Latest data by tag `role: wan`).
@@ -399,7 +399,7 @@ Menu names are from SFOS v23; confirm them on your firmware. The key only needs 
 
 ### Rollback
 
-1. Delete the API macros from the host. At the next discovery, items go back to hardware names; their history is unaffected. Zone items are removed after 7 days.
+1. Delete the API macros from the host. At the next discovery, items go back to hardware names; their history is unaffected. Zone items are removed at the next discovery.
 2. On the firewall, delete the API key under **Administration > API access > REST API keys**, then the `zabbix-api` administrator and its profile, and remove the poller from **Allowed IP hosts**.
 
 ### Troubleshooting
@@ -513,7 +513,7 @@ unset C
 ## Zabbix 7.0 and 8.0 notes
 
 - Menu paths move from **Configuration** to **Data collection**.
-- The 7.0 and 8.0 templates behave exactly like the 6.0 one, including keeping lost interfaces' items for 7 days. On these versions you can also set the discovery rules' **Disable lost resources** to Immediately, so removed interfaces stop polling right away.
+- The 7.0 and 8.0 templates behave exactly like the 6.0 one, including keeping lost network interface items for 7 days (zone items are removed at the next discovery on every version). On these versions you can also set the discovery rules' **Disable lost resources** to Immediately, so removed interfaces stop polling right away.
 - On 8.0 (and 7.2 or later), the **Top items** widget can show the report figures by item pattern instead of one Top hosts column per figure.
 - A later revision could switch to `walk[]` bulk polling on 7.0 and later, reading all interface states in one request per poll.
 

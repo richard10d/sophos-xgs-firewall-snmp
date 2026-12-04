@@ -2,6 +2,11 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.11.0 — 2026-12-03
+
+- Zone tracking covers enabled interfaces only. *Interface zones discovery (REST API)* now discovers over SNMP like *Network interfaces discovery*: admin-down ports and interfaces the REST API marks disabled get no *Zone* item, and the same `{$NET.IF.IFNAME.*}` filters apply. Items for interfaces that are disabled later are removed at the next discovery (previously kept 7 days).
+- The rule keeps its ID, key and prototypes, so zone history for enabled interfaces is kept. It still runs only where `{$SFOS.API.KEY}` is set. Without `{$SFOS.API.URL}`, zone items are named by port (for example "Port1") rather than the name on the firewall.
+
 ## 1.10.0 — 2026-12-03
 
 - New template **Zabbix Internet Uplink** in the same import file: pings three public addresses and alerts *Zabbix server has lost internet access* when all fail.
