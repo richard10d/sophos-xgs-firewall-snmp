@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.11.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.11.1.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -323,20 +323,6 @@ zabbix_export:
       tags:
       - tag: component
         value: ha
-      triggers:
-      - uuid: f1741057c5ca4f8d8b16137982db5a66
-        expression: last(/Sophos XGS Firewall SNMP/sfos.ha.state,#1)<>last(/Sophos XGS Firewall SNMP/sfos.ha.state,#2)
-        recovery_mode: NONE
-        name: HA state changed (now {ITEM.VALUE})
-        priority: WARNING
-        description: The HA role of this node changed, for example after a failover. Acknowledge to close.
-        manual_close: 'YES'
-        dependencies:
-        - name: No SNMP data collection
-          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
-        tags:
-        - tag: scope
-          value: ha
     - uuid: a8d3be4bcf2d40679311e3df046a17e8
       name: HA state (peer)
       type: SNMP_AGENT
@@ -3725,3 +3711,16 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
+  - uuid: f1741057c5ca4f8d8b16137982db5a66
+    expression: last(/Sophos XGS Firewall SNMP/sfos.ha.mode)=1 and last(/Sophos XGS Firewall SNMP/sfos.ha.state,#1)<>last(/Sophos XGS Firewall SNMP/sfos.ha.state,#2)
+    recovery_mode: NONE
+    name: HA state changed (now {ITEM.VALUE2})
+    priority: WARNING
+    description: The HA role of this node changed, for example after a failover. Fires only while HA is enabled on the firewall (HA mode = enabled), so standalone firewalls never raise it. Acknowledge to close.
+    manual_close: 'YES'
+    dependencies:
+    - name: No SNMP data collection
+      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: ha

@@ -2,6 +2,10 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.11.1 — 2026-12-03
+
+- *HA state changed* fires only while HA is enabled on the firewall. Standalone firewalls, whose HA state can briefly read something other than standAlone during a reboot or firmware update, no longer raise it. The trigger moved to template level (it now uses two items); its ID is unchanged.
+
 ## 1.11.0 — 2026-12-03
 
 - Zone tracking covers enabled interfaces only. *Interface zones discovery (REST API)* now discovers over SNMP like *Network interfaces discovery*: admin-down ports and interfaces the REST API marks disabled get no *Zone* item, and the same `{$NET.IF.IFNAME.*}` filters apply. Items for interfaces that are disabled later are removed at the next discovery (previously kept 7 days).
