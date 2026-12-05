@@ -2,6 +2,11 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.13.1 — 2026-12-05
+
+- Checked against an SNMP walk of SFOS 23.0 on an XGS 126: the IPS signature version, the five new services, the HA items and the license expiry format (`Dec 31 2999`, `Sep 28 2024`) are all reported as expected.
+- The web filter signature version reads "Not Available" on that firmware even with Web Protection subscribed; the opt-in web filter alert now ignores that value.
+
 ## 1.13.0 — 2026-12-05
 
 - **Inventory:** System contact, location and description (SNMPv2-MIB) fill the inventory *Contact*, *Location* and *OS (full details)* fields. The HA peer's serial number fills *Serial number B*.

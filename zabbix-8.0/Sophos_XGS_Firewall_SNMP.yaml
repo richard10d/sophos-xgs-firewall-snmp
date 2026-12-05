@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.13.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.13.1.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -286,7 +286,7 @@ zabbix_export:
       history: 30d
       value_type: CHAR
       trends: '0'
-      description: SFOS-FIREWALL-MIB sfosWebcatVersion. Alerts only where {$SFOS.SIG.WEBCAT.CHECK} is 1 (Web Protection licensed).
+      description: SFOS-FIREWALL-MIB sfosWebcatVersion. Some firmware (for example SFOS 23.0 on an XGS 126) reports "Not Available" here even with Web Protection; that value never alerts. Alerts only where {$SFOS.SIG.WEBCAT.CHECK} is 1.
       preprocessing:
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
@@ -296,7 +296,7 @@ zabbix_export:
         value: security
       triggers:
       - uuid: 96f6a5d84c1b464494f9646cd023afd8
-        expression: '{$SFOS.SIG.WEBCAT.CHECK}=1 and last(/Sophos XGS Firewall SNMP/sfos.sig.webcat,#1:now-{$SFOS.SIG.WEBCAT.MAXAGE})=last(/Sophos XGS Firewall SNMP/sfos.sig.webcat)'
+        expression: '{$SFOS.SIG.WEBCAT.CHECK}=1 and last(/Sophos XGS Firewall SNMP/sfos.sig.webcat,#1:now-{$SFOS.SIG.WEBCAT.MAXAGE})=last(/Sophos XGS Firewall SNMP/sfos.sig.webcat) and last(/Sophos XGS Firewall SNMP/sfos.sig.webcat)<>"Not Available"'
         name: Web filter signatures not updated for {$SFOS.SIG.WEBCAT.MAXAGE}
         opdata: 'Version: {ITEM.LASTVALUE2}'
         priority: WARNING

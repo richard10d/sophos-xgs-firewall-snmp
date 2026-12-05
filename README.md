@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.13.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.13.1 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -471,11 +471,11 @@ Without these macros, a firewall behaves as before: one address, one ping.
 
 Licenses that were already expired when Zabbix first found them, such as an old trial or a subscription the Client let go before monitoring started, never alert. A license that lapses while monitored does. The expired alert also clears by itself once the license hasn't been active for `{$SFOS.LIC.ACTIVE.LOOKBACK}`. To make this possible, license status history is kept for 400 days, with an unchanged status stored once a day.
 
-**Signature updates.** *IPS signature version* and *Web filter signature version* are read hourly. *IPS signatures not updated for 7d* fires when the IPS service is running but the version hasn't changed in `{$SFOS.SIG.IPS.MAXAGE}`, which usually means pattern updates are failing: no internet, DNS, or an expired license. It can only fire once Zabbix has that much history. The web filter alert works the same way but is off by default; set `{$SFOS.SIG.WEBCAT.CHECK}` = `1` on firewalls with Web Protection.
+**Signature updates.** *IPS signature version* and *Web filter signature version* are read hourly. *IPS signatures not updated for 7d* fires when the IPS service is running but the version hasn't changed in `{$SFOS.SIG.IPS.MAXAGE}`, which usually means pattern updates are failing: no internet, DNS, or an expired license. It can only fire once Zabbix has that much history. The web filter alert works the same way but is off by default; set `{$SFOS.SIG.WEBCAT.CHECK}` = `1` on firewalls with Web Protection. Some firmware reports the web filter version as "Not Available" even with Web Protection (seen on SFOS 23.0, XGS 126); that value never alerts, so check *Latest data* before turning it on.
 
 If a Client chooses not to renew a subscription, set `{$SFOS.LIC.CONTROL:"<license name>"}` = `0` on that host, for example `{$SFOS.LIC.CONTROL:"Web Protection"}`, and its alerts stop.
 
-**Check the expiry date format once.** The firewall reports expiry dates as text, and Sophos doesn't document the format. The template reads the common ones (2026-12-31, Dec 31 2026, 31 Dec 2026, 12/31/2026), and reads "unlimited" or an empty date as no expiry. After linking, open Latest data, filter by tag `component: license`, and check that each *Days until expiry* item shows a number. If one shows **Not supported** with "Unrecognized license expiry date", send the text from its *Expiry date* item so the parser can be extended. To see what a firewall reports:
+**Expiry date format.** The firewall reports expiry dates as text, and Sophos doesn't document the format. SFOS 23.0 on an XGS 126 reports `Dec 31 2999` (perpetual, read as no practical expiry) and dates like `Sep 28 2024`, which the parser reads; licenses the firewall doesn't hold report `fail` and are never discovered. The template reads the common ones (2026-12-31, Dec 31 2026, 31 Dec 2026, 12/31/2026), and reads "unlimited" or an empty date as no expiry. After linking, open Latest data, filter by tag `component: license`, and check that each *Days until expiry* item shows a number. If one shows **Not supported** with "Unrecognized license expiry date", send the text from its *Expiry date* item so the parser can be extended. To see what a firewall reports:
 
 ```
 snmpwalk -v3 -l authPriv -u <secname> -a SHA-256 -A '<authpass>' -x AES -X '<privpass>' -On 172.16.1.4 1.3.6.1.4.1.2604.5.1.5
