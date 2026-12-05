@@ -14,9 +14,9 @@ Each Zabbix version has its own folder. Use the file that matches your Zabbix se
 
 | Zabbix | Template file | Status |
 | --- | --- | --- |
-| 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | Tested on XGS 116, 126 and 2100 |
-| 7.0 LTS | [`zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml) | Passes Zabbix 7.0's import validation; not yet run on a 7.0 server |
-| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | Built against the 8.0 release candidates; not yet run on an 8.0 server |
+| 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | Last tested on a 6.0 server with version 1.15.0 (XGS 116, 126 and 2100). Later versions pass Zabbix 6.0's import validation but aren't tested on 6.0 |
+| 7.0 LTS | [`zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml) | Passes Zabbix 7.0's import and item API validation; never tested on a 7.0 server |
+| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested.** In use on a Zabbix 8.0 server from version 1.15.2; the version tested going forward |
 
 All three files are the same template with the same element IDs, so after you upgrade Zabbix you can import the newer file over the old one and keep all history (see [Upgrading Zabbix](#upgrading-zabbix-60--70--80)). Versions in between (6.2, 6.4, 7.2, 7.4) can import the file for the version below them.
 
@@ -54,7 +54,7 @@ How the parent tie works: Zabbix can't make a discovered trigger depend on a tri
 - fping installed on the server or proxy that polls the firewall (for the ICMP check).
 - SNMPv2c or SNMPv3. Credentials live on the host's SNMP interface, not in the template.
 
-Tested on XGS 116, XGS 126 and XGS 2100 with Zabbix 6.0, over both SNMPv2c and SNMPv3. Older SFOS versions are supported; only the hardware sensors (v22 or later) and the REST API features (v23 or later) need newer firmware. Other models, XG and virtual appliances should work but haven't been tested; confirm with the walks under [Verification](#verification). Virtual and cloud firewalls report no hardware sensors.
+Tested on XGS 116, XGS 126 and XGS 2100 over both SNMPv2c and SNMPv3, with Zabbix 8.0 from version 1.15.2. Zabbix 6.0 was tested up to version 1.15.0; the 6.0 and 7.0 files are still built and validated with each release but no longer tested on a live server. Older SFOS versions are supported; only the hardware sensors (v22 or later) and the REST API features (v23 or later) need newer firmware. Other models, XG and virtual appliances should work but haven't been tested; confirm with the walks under [Verification](#verification). Virtual and cloud firewalls report no hardware sensors.
 
 ## Before you start
 

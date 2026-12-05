@@ -4,6 +4,8 @@ Updating in place keeps history: item keys don't change between versions, except
 
 ## 1.15.2 — 2026-12-05
 
+- Now tested on Zabbix 8.0. Zabbix 6.0 was last tested with 1.15.0; the 6.0 and 7.0 files are still built and validated but no longer tested on a live server.
+
 - Fixed importing the 7.0 and 8.0 files: Zabbix 7.0 and later reject an "In range" step whose upper limit equals its lower limit (`Invalid parameter "/52/preprocessing/1/params/2"`). *Zabbix uplink: up* and *VPN site WAN reachable* now keep values of 1 or more, with no upper limit; behaviour is unchanged.
 - The build now also runs every preprocessing step through the Zabbix 7.0/8.0 item API rules, which are stricter than the import check.
 
