@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.13.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.14.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -201,7 +201,9 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$NET.IF.CHILD.DOWN.TIME}` | 3m | VLAN window; keep it longer than the port window |
 | `{$SFOS.VPN.CONTROL:"name"}` | 1 | 0 silences one tunnel |
 | `{$SFOS.UPLINK.WINDOW}` | 2m | The Zabbix uplink counts as up if it answered within this time |
-| `{$SFOS.WAN2.ADDRESS}` / `{$SFOS.WAN2.CHECK}` | empty / 0 | Second WAN address of a dual-WAN firewall; set the check to 1 to ping it too |
+| `{$SFOS.WAN2.ADDRESS}` / `{$SFOS.WAN2.CHECK}` (also WAN3, WAN4) | empty / 0 | Address of each extra WAN; set its check to 1 to ping it too. WAN1 is the host address |
+| `{$ICMP.LOSS.WARN:"WAN2"}` | 20 | Packet loss (%) over 5 minutes before a Warning, per WAN (`WAN1` to `WAN4`) |
+| `{$ICMP.RESPONSE.TIME.WARN:"WAN2"}` | 0.15 | Average response time in seconds over 5 minutes before a Warning, per WAN; raise it for LTE or satellite |
 | `{$SFOS.VPN.NAME.REGEX}` | `^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$` | Tunnel naming convention: local site, local WAN, peer site, peer WAN |
 | `{$SFOS.VPN.PEER.WINDOW}` | 3m | A peer WAN counts as reachable if it answered ping within this time |
 | `{$NET.IF.ERRORS.WARN:"Port2"}` / `{$NET.IF.DISCARDS.WARN:"Port2"}` | 2 / 10 | Errors / discarded packets per second, sustained 5 minutes, before a Warning |
@@ -432,23 +434,32 @@ Without an uplink host, firewalls behave exactly as before. If your server and p
 
 Watch the proxy itself too: if a proxy stops, its firewalls go quiet rather than alerting. Use the Zabbix server health template or a proxy "last seen" alert for that.
 
-## Dual WAN and VPN peers
+## Multi-WAN and VPN peers
 
-**Dual-WAN firewalls.** Set `{$SFOS.WAN2.ADDRESS}` to the firewall's second public address and `{$SFOS.WAN2.CHECK}` to `1` (`tools/set_snmpv3_interface.py --set-macros` asks for it). Zabbix then pings both addresses:
+**Multi-WAN firewalls (up to 4 WANs).** WAN1 is always the host's interface address, the one Zabbix polls. For each extra WAN, set `{$SFOS.WAN2.ADDRESS}`, `{$SFOS.WAN3.ADDRESS}` or `{$SFOS.WAN4.ADDRESS}` to its public IP or DNS name and the matching `{$SFOS.WANn.CHECK}` to `1`. `tools/set_snmpv3_interface.py --set-macros` asks for WAN2 to WAN4; enter `-` to remove one. Zabbix then pings every WAN that is turned on:
 
 | Situation | Alert |
 | --- | --- |
-| Both addresses fail | *Unavailable by ICMP ping* (High); everything else on the firewall, and its VPN peers' tunnel alerts, are suppressed |
-| Host address fails, second answers | *Host address unreachable, reachable on second WAN address* (Average); *No SNMP data collection* is suppressed, since SNMP goes to the host address |
-| Second address fails, host address answers | *Second WAN address unreachable* (Warning) |
+| Every WAN that is turned on fails | *Unavailable by ICMP ping* (High); everything else on the firewall, and its VPN peers' tunnel alerts, are suppressed |
+| WAN1 (host address) fails, another WAN answers | *Host address (WAN1) unreachable, reachable on another WAN* (Average); *No SNMP data collection* is suppressed, since SNMP goes to the host address |
+| An extra WAN fails while the firewall is still reachable | *WAN2 address unreachable* (or WAN3, WAN4) (Warning) |
 
-Without these macros, a firewall behaves as before: one address, one ping.
+Without these macros, a firewall behaves as before: one address, one ping. A WAN slot that isn't turned on pings the host address and is ignored.
+
+**Packet loss and response time.** Each WAN that is turned on (and WAN1 always) also gets *ICMP packet loss* and *ICMP response time* items:
+
+| Alert | Severity | When |
+| --- | --- | --- |
+| High ICMP packet loss on WANn | Warning | Loss above `{$ICMP.LOSS.WARN}` (20%) for 5 minutes, short of total loss (that's the unreachable alerts' job) |
+| High ICMP response time on WANn | Warning | 5-minute average above `{$ICMP.RESPONSE.TIME.WARN}` (0.15 s). Suppressed while the same WAN has high loss |
+
+Both are suppressed while the firewall or that WAN is unreachable, or while the Zabbix uplink is down. Set thresholds per WAN with context, for example `{$ICMP.RESPONSE.TIME.WARN:"WAN2"}` = `0.6` for an LTE backup. The response-time history is also a quick answer to "the internet is slow" from a Client.
 
 **VPN peers.** When a tunnel's peer is another firewall monitored in the same Zabbix, its *Tunnel down* alert is suppressed while the peer's WAN address it connects to is unreachable; the peer's own alert is the one you get. This works from tunnel names, with nothing to set per host, using the convention in `{$SFOS.VPN.NAME.REGEX}`: local site, local WAN, peer site, peer WAN. The default matches names like `AA1_BB2`: the letters are a site code and the digit is that site's WAN number, so `AA1_BB2` runs from site AA's WAN1 to site BB's WAN2.
 
 - Each firewall learns its own site code and WANs from its own tunnel names (*VPN site WAN discovery*); BB's tunnels `BB2_AA1` and `BB1_AA2` make it site BB with WAN1 and WAN2. It then publishes *VPN site BB: WAN2 reachable (for peers)*, which stores a value only while that address answers ping.
 - On AA, tunnel `AA1_BB2` gets two items: *Peer BB WAN2 monitored* (how many firewalls report site BB WAN2) and *Peer BB WAN2 reachable* (whether that address answered within `{$SFOS.VPN.PEER.WINDOW}`, 3 minutes). Its tunnel alert becomes *Tunnel down (gateway Port2 and peer BB WAN2 are up)*.
-- WAN1 is the host address Zabbix polls; WAN2 is `{$SFOS.WAN2.ADDRESS}`. Until a peer has a second WAN address set, its WAN2 follows its host address.
+- WAN1 is the host address Zabbix polls; WAN2 to WAN4 are `{$SFOS.WAN2.ADDRESS}` to `{$SFOS.WAN4.ADDRESS}`. Until a peer has that WAN's address turned on, the WAN follows its host address.
 - Tunnels whose names don't follow the convention, and tunnels to peers not monitored in this Zabbix (for example `AA1_CC1` when CC isn't a host here), keep the normal alert.
 - Site codes are compared in upper case. If a firewall's tunnels use more than one local code, the most common one is its site.
 - If your naming differs, change `{$SFOS.VPN.NAME.REGEX}`; it must have four groups in that order. Avoid quotes and backslashes in it.

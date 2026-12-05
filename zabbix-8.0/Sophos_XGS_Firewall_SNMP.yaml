@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.13.1.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.14.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -36,7 +36,7 @@ zabbix_export:
     - name: Templates/Network devices
     items:
     - uuid: 9361952b1f814cc2ade9527d669d47e2
-      name: ICMP ping
+      name: 'ICMP ping: WAN1 (host address)'
       type: SIMPLE
       key: icmpping
       history: 7d
@@ -47,14 +47,126 @@ zabbix_export:
       - tag: component
         value: health
     - uuid: 1a9ccb45f8884600b52684ed9c533007
-      name: 'ICMP ping: second WAN address'
+      name: 'ICMP ping: WAN2 address'
       type: SIMPLE
       key: icmpping[{$SFOS.WAN2.ADDRESS}]
       history: 7d
       value_type: UNSIGNED
-      description: Pings {$SFOS.WAN2.ADDRESS}, the firewall's second WAN address, so the firewall only counts as unreachable when both addresses fail. Set {$SFOS.WAN2.ADDRESS} and {$SFOS.WAN2.CHECK} = 1 on dual-WAN firewalls. While the address is empty this pings the host interface address.
+      description: Pings {$SFOS.WAN2.ADDRESS}. Set it and {$SFOS.WAN2.CHECK} = 1 on firewalls with a second WAN. While the address is empty this pings the host interface address and is ignored.
       valuemap:
         name: Service state
+      tags:
+      - tag: component
+        value: health
+    - uuid: 1d7c87271b1d498780567d2edabf4645
+      name: 'ICMP ping: WAN3 address'
+      type: SIMPLE
+      key: icmpping[{$SFOS.WAN3.ADDRESS}]
+      history: 7d
+      value_type: UNSIGNED
+      description: Pings {$SFOS.WAN3.ADDRESS}. Set it and {$SFOS.WAN3.CHECK} = 1 on firewalls with a WAN3. While the address is empty this pings the host interface address and is ignored.
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+    - uuid: 7fc15dd802b04b3caf245ba51682c413
+      name: 'ICMP ping: WAN4 address'
+      type: SIMPLE
+      key: icmpping[{$SFOS.WAN4.ADDRESS}]
+      history: 7d
+      value_type: UNSIGNED
+      description: Pings {$SFOS.WAN4.ADDRESS}. Set it and {$SFOS.WAN4.CHECK} = 1 on firewalls with a WAN4. While the address is empty this pings the host interface address and is ignored.
+      valuemap:
+        name: Service state
+      tags:
+      - tag: component
+        value: health
+    - uuid: ccea086441ab47a581dfa47489f147b3
+      name: 'ICMP packet loss: WAN1 (host address)'
+      type: SIMPLE
+      key: icmppingloss
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of ICMP packets lost.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 2349f83e98944a08aad6c757b27d2ebe
+      name: 'ICMP response time: WAN1 (host address)'
+      type: SIMPLE
+      key: icmppingsec
+      history: 7d
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip time.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 75ab7c11b9364586bd43c0311d50e3f4
+      name: 'ICMP packet loss: WAN2'
+      type: SIMPLE
+      key: icmppingloss[{$SFOS.WAN2.ADDRESS}]
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of ICMP packets lost. Ignored while {$SFOS.WAN2.CHECK} is 0.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 06238273d7784eed99889cf5f82a8560
+      name: 'ICMP response time: WAN2'
+      type: SIMPLE
+      key: icmppingsec[{$SFOS.WAN2.ADDRESS}]
+      history: 7d
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip time. Ignored while {$SFOS.WAN2.CHECK} is 0.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 297bc9c121604238b97194eb6f9b19c4
+      name: 'ICMP packet loss: WAN3'
+      type: SIMPLE
+      key: icmppingloss[{$SFOS.WAN3.ADDRESS}]
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of ICMP packets lost. Ignored while {$SFOS.WAN3.CHECK} is 0.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 79a29ebc9e2b428386de84a6a90efb4f
+      name: 'ICMP response time: WAN3'
+      type: SIMPLE
+      key: icmppingsec[{$SFOS.WAN3.ADDRESS}]
+      history: 7d
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip time. Ignored while {$SFOS.WAN3.CHECK} is 0.
+      tags:
+      - tag: component
+        value: health
+    - uuid: 4fad9712d9e647fea79650c5225a7aec
+      name: 'ICMP packet loss: WAN4'
+      type: SIMPLE
+      key: icmppingloss[{$SFOS.WAN4.ADDRESS}]
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Percentage of ICMP packets lost. Ignored while {$SFOS.WAN4.CHECK} is 0.
+      tags:
+      - tag: component
+        value: health
+    - uuid: adbfd254a94c4f92b983f1d104bfb960
+      name: 'ICMP response time: WAN4'
+      type: SIMPLE
+      key: icmppingsec[{$SFOS.WAN4.ADDRESS}]
+      history: 7d
+      value_type: FLOAT
+      units: s
+      description: Average ICMP round-trip time. Ignored while {$SFOS.WAN4.CHECK} is 0.
       tags:
       - tag: component
         value: health
@@ -3635,7 +3747,7 @@ zabbix_export:
       lifetime_type: DELETE_AFTER
       lifetime: 1d
       enabled_lifetime_type: DISABLE_NEVER
-      description: 'Learns this firewall''s site code and WAN numbers from its own tunnel names (e.g. BB2_AA1 = site BB, WAN2) and creates a "WAN n reachable" item per WAN, tagged with the site, for VPN peers to check. Nothing to set up: it follows {$SFOS.VPN.NAME.REGEX}.'
+      description: 'Learns this firewall''s site code and WAN numbers from its own tunnel names (e.g. BB2_AA1 = site BB, WAN2) and creates a "WAN n reachable" item per WAN (WAN1-WAN4), tagged with the site, for VPN peers to check. Nothing to set up: it follows {$SFOS.VPN.NAME.REGEX}.'
       item_prototypes:
       - uuid: b0570ec714644d1f89782939a699c17d
         name: 'VPN site {#SITE}: WAN{#WAN} reachable (for peers)'
@@ -3645,8 +3757,8 @@ zabbix_export:
         history: 1d
         value_type: UNSIGNED
         trends: '0'
-        params: ({#WAN}=1 or {$SFOS.WAN2.CHECK}=0)*last(//icmpping)+({#WAN}=2 and {$SFOS.WAN2.CHECK}=1)*last(//icmpping[{$SFOS.WAN2.ADDRESS}])
-        description: 'Stores a value only while this WAN address answers ping (WAN1: the host address; WAN2: {$SFOS.WAN2.ADDRESS}, or the host address while {$SFOS.WAN2.CHECK} is 0). VPN peers count recent values to decide whether to suppress their tunnel alerts.'
+        params: ({#WAN}=1 or ({#WAN}=2 and {$SFOS.WAN2.CHECK}=0) or ({#WAN}=3 and {$SFOS.WAN3.CHECK}=0) or ({#WAN}=4 and {$SFOS.WAN4.CHECK}=0))*last(//icmpping)+({#WAN}=2 and {$SFOS.WAN2.CHECK}=1)*last(//icmpping[{$SFOS.WAN2.ADDRESS}])+({#WAN}=3 and {$SFOS.WAN3.CHECK}=1)*last(//icmpping[{$SFOS.WAN3.ADDRESS}])+({#WAN}=4 and {$SFOS.WAN4.CHECK}=1)*last(//icmpping[{$SFOS.WAN4.ADDRESS}])
+        description: 'Stores a value only while this WAN address answers ping (WAN1: the host address; WAN2-WAN4: their address macros, or the host address while that WAN''s check macro is 0). VPN peers count recent values to decide whether to suppress their tunnel alerts.'
         preprocessing:
         - type: IN_RANGE
           parameters:
@@ -3688,7 +3800,7 @@ zabbix_export:
           }
           for (var j = 0; j < rows.length; j++) {
               var q = parseName(rows[j]['{#VPN.NAME}']);
-              if (q && q.localSite === best && (q.localWan === '1' || q.localWan === '2')) { wans[q.localWan] = true; }
+              if (q && q.localSite === best && /^[1-4]$/.test(q.localWan)) { wans[q.localWan] = true; }
           }
           var out = [];
           for (var w in wans) {
@@ -3698,6 +3810,12 @@ zabbix_export:
     macros:
     - macro: '{$CPU.UTIL.CRIT}'
       value: '90'
+    - macro: '{$ICMP.LOSS.WARN}'
+      value: '20'
+      description: Packet loss (%) sustained for 5 minutes before a Warning. Per WAN with context, e.g. {$ICMP.LOSS.WARN:"WAN2"}.
+    - macro: '{$ICMP.RESPONSE.TIME.WARN}'
+      value: '0.15'
+      description: Average response time in seconds over 5 minutes before a Warning. Per WAN with context, e.g. {$ICMP.RESPONSE.TIME.WARN:"WAN2"} = 0.6 for an LTE backup.
     - macro: '{$NET.IF.CHILD.DOWN.TIME}'
       value: 3m
       description: How long a VLAN must be down (with parent up) before alerting. Keep longer than {$NET.IF.DOWN.TIME}.
@@ -3840,10 +3958,22 @@ zabbix_export:
       description: 1=host-to-host, 2=site-to-site, 3=tunnel-interface (route-based).
     - macro: '{$SFOS.WAN2.ADDRESS}'
       value: ''
-      description: Second WAN address (public IP or DNS name) of a dual-WAN firewall, pinged by Zabbix. Set with {$SFOS.WAN2.CHECK} = 1.
+      description: Second WAN address (public IP or DNS name), pinged by Zabbix. Set with {$SFOS.WAN2.CHECK} = 1. WAN1 is always the host interface address.
     - macro: '{$SFOS.WAN2.CHECK}'
       value: '0'
-      description: '1 = this firewall has a second WAN address in {$SFOS.WAN2.ADDRESS}: unavailable only if both fail, with an alert when one fails.'
+      description: 1 = ping {$SFOS.WAN2.ADDRESS} too. The firewall counts as unavailable only when every WAN that is turned on fails, with a Warning when one fails.
+    - macro: '{$SFOS.WAN3.ADDRESS}'
+      value: ''
+      description: WAN3 address (public IP or DNS name). Set with {$SFOS.WAN3.CHECK} = 1.
+    - macro: '{$SFOS.WAN3.CHECK}'
+      value: '0'
+      description: 1 = ping {$SFOS.WAN3.ADDRESS} too, like {$SFOS.WAN2.CHECK}.
+    - macro: '{$SFOS.WAN4.ADDRESS}'
+      value: ''
+      description: WAN4 address (public IP or DNS name). Set with {$SFOS.WAN4.CHECK} = 1.
+    - macro: '{$SFOS.WAN4.CHECK}'
+      value: '0'
+      description: 1 = ping {$SFOS.WAN4.ADDRESS} too, like {$SFOS.WAN2.CHECK}.
     - macro: '{$SFOS.ZONE.IFTYPE.NOT_MATCHES}'
       value: ^xfrm$
       description: Interface types (from the REST API) to leave out of zone tracking. xfrm tunnels come and go.
@@ -4091,26 +4221,51 @@ zabbix_export:
         newvalue: Up
   triggers:
   - uuid: 2779361f1b7f4d3fb65d0720c53e4efe
-    expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     name: Unavailable by ICMP ping
     priority: HIGH
-    description: 'Last three ICMP checks failed on the host address and, with {$SFOS.WAN2.CHECK} = 1, on the second WAN address too. Top of the dependency chain: while this is active, every other alert on this firewall is suppressed, and VPN peers that connect to it suppress their tunnel alerts. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
+    description: 'Last three ICMP checks failed on the host address (WAN1) and on every other WAN address that is turned on ({$SFOS.WAN2.CHECK} to {$SFOS.WAN4.CHECK}). Top of the dependency chain: while this is active, every other alert on this firewall is suppressed, and VPN peers that connect to it suppress their tunnel alerts. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
     tags:
     - tag: scope
       value: availability
   - uuid: 2697a480501b4874a7215bed956567c3
-    expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
-    name: Host address unreachable, reachable on second WAN address
+    expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and (({$SFOS.WAN2.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1) or ({$SFOS.WAN3.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}])=1) or ({$SFOS.WAN4.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}])=1)) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    name: Host address (WAN1) unreachable, reachable on another WAN
     priority: AVERAGE
-    description: 'The address Zabbix polls (usually WAN1) stopped answering ping, but {$SFOS.WAN2.ADDRESS} still answers: the firewall is up on its second WAN. SNMP goes to the host address, so "No SNMP data collection" is suppressed while this is active. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
+    description: 'The address Zabbix polls (WAN1) stopped answering ping, but at least one other WAN address still answers: the firewall is up on another WAN. SNMP goes to the host address, so "No SNMP data collection" is suppressed while this is active. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
     tags:
     - tag: scope
       value: availability
   - uuid: ff6d0811119345408f34e70c26c52808
-    expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping)=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
-    name: Second WAN address unreachable
+    expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: WAN2 address unreachable
     priority: WARNING
-    description: '{$SFOS.WAN2.ADDRESS} stopped answering ping while the host address still answers. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
+    description: '{$SFOS.WAN2.ADDRESS} stopped answering ping. Suppressed while the whole firewall is unreachable, or while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 1c2a1aab8ca34a2ab087c4c5402abd2a
+    expression: '{$SFOS.WAN3.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: WAN3 address unreachable
+    priority: WARNING
+    description: '{$SFOS.WAN3.ADDRESS} stopped answering ping. Suppressed while the whole firewall is unreachable, or while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: availability
+  - uuid: 6c177a270ba44ca39558c7c7a1f8a4d4
+    expression: '{$SFOS.WAN4.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: WAN4 address unreachable
+    priority: WARNING
+    description: '{$SFOS.WAN4.ADDRESS} stopped answering ping. Suppressed while the whole firewall is unreachable, or while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     tags:
     - tag: scope
       value: availability
@@ -4150,9 +4305,9 @@ zabbix_export:
     description: SNMP polling has failed for {$SNMP.TIMEOUT}. Check SNMPv3 credentials, Device access (SNMP) on the zone Zabbix polls from, and any ACL. All SNMP-based alerts depend on this one. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.
     dependencies:
     - name: Unavailable by ICMP ping
-      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
-    - name: Host address unreachable, reachable on second WAN address
-      expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Host address (WAN1) unreachable, reachable on another WAN
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and (({$SFOS.WAN2.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1) or ({$SFOS.WAN3.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}])=1) or ({$SFOS.WAN4.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}])=1)) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     tags:
     - tag: scope
       value: availability
@@ -4164,7 +4319,7 @@ zabbix_export:
     description: 'The last 3 checks of the REST API failed. While it fails, interface discovery keeps the last known names but stops picking up new or removed interfaces. 401: API key wrong or expired (keys last one year). 403: poller IP not under Administration > API access, or the admin profile lacks Network read access. 404: firmware older than v23. Unreachable: check HTTPS device access for the poller. Suppressed while the "Zabbix Internet Uplink" host reports the Zabbix server offline.'
     dependencies:
     - name: Unavailable by ICMP ping
-      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     tags:
     - tag: scope
       value: availability
@@ -4193,3 +4348,123 @@ zabbix_export:
     tags:
     - tag: scope
       value: security
+  - uuid: 1a521a88b2094411b4822627a94c0e67
+    expression: min(/Sophos XGS Firewall SNMP/icmppingloss,5m)>{$ICMP.LOSS.WARN:"WAN1"} and min(/Sophos XGS Firewall SNMP/icmppingloss,5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    name: High ICMP packet loss on WAN1 (host address) (over {$ICMP.LOSS.WARN:"WAN1"}% for 5m)
+    opdata: 'Loss: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: Packet loss to this WAN address has stayed above the threshold for 5 minutes. Total loss is reported by the unreachable alerts instead.
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Host address (WAN1) unreachable, reachable on another WAN
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and (({$SFOS.WAN2.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1) or ({$SFOS.WAN3.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}])=1) or ({$SFOS.WAN4.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}])=1)) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: ae528943bf72402eb9b5c1fea605b45e
+    expression: avg(/Sophos XGS Firewall SNMP/icmppingsec,5m)>{$ICMP.RESPONSE.TIME.WARN:"WAN1"} and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    name: High ICMP response time on WAN1 (host address) (over {$ICMP.RESPONSE.TIME.WARN:"WAN1"}s for 5m)
+    opdata: 'Average: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The 5-minute average round trip to this WAN address is above the threshold. For a WAN on satellite or LTE, raise {$ICMP.RESPONSE.TIME.WARN:"WAN1"} on the host.
+    dependencies:
+    - name: High ICMP packet loss on WAN1 (host address) (over {$ICMP.LOSS.WARN:"WAN1"}% for 5m)
+      expression: min(/Sophos XGS Firewall SNMP/icmppingloss,5m)>{$ICMP.LOSS.WARN:"WAN1"} and min(/Sophos XGS Firewall SNMP/icmppingloss,5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Host address (WAN1) unreachable, reachable on another WAN
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and (({$SFOS.WAN2.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}])=1) or ({$SFOS.WAN3.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}])=1) or ({$SFOS.WAN4.CHECK}=1 and last(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}])=1)) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 4bf309e6f90f4792bac9b53e862a3d08
+    expression: '{$SFOS.WAN2.CHECK}=1 and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN2.ADDRESS}],5m)>{$ICMP.LOSS.WARN:"WAN2"} and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN2.ADDRESS}],5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: High ICMP packet loss on WAN2 (over {$ICMP.LOSS.WARN:"WAN2"}% for 5m)
+    opdata: 'Loss: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: Packet loss to this WAN address has stayed above the threshold for 5 minutes. Total loss is reported by the unreachable alerts instead.
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: WAN2 address unreachable
+      expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: b97cb611b48f4f6bbdf46351d9903d23
+    expression: '{$SFOS.WAN2.CHECK}=1 and avg(/Sophos XGS Firewall SNMP/icmppingsec[{$SFOS.WAN2.ADDRESS}],5m)>{$ICMP.RESPONSE.TIME.WARN:"WAN2"} and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: High ICMP response time on WAN2 (over {$ICMP.RESPONSE.TIME.WARN:"WAN2"}s for 5m)
+    opdata: 'Average: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The 5-minute average round trip to this WAN address is above the threshold. For a WAN on satellite or LTE, raise {$ICMP.RESPONSE.TIME.WARN:"WAN2"} on the host.
+    dependencies:
+    - name: High ICMP packet loss on WAN2 (over {$ICMP.LOSS.WARN:"WAN2"}% for 5m)
+      expression: '{$SFOS.WAN2.CHECK}=1 and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN2.ADDRESS}],5m)>{$ICMP.LOSS.WARN:"WAN2"} and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN2.ADDRESS}],5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: WAN2 address unreachable
+      expression: '{$SFOS.WAN2.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: 128e1ce0540441c5a4914e4005f07e40
+    expression: '{$SFOS.WAN3.CHECK}=1 and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN3.ADDRESS}],5m)>{$ICMP.LOSS.WARN:"WAN3"} and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN3.ADDRESS}],5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: High ICMP packet loss on WAN3 (over {$ICMP.LOSS.WARN:"WAN3"}% for 5m)
+    opdata: 'Loss: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: Packet loss to this WAN address has stayed above the threshold for 5 minutes. Total loss is reported by the unreachable alerts instead.
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: WAN3 address unreachable
+      expression: '{$SFOS.WAN3.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: b2aeee77502e47e3a9fa002b13be98d4
+    expression: '{$SFOS.WAN3.CHECK}=1 and avg(/Sophos XGS Firewall SNMP/icmppingsec[{$SFOS.WAN3.ADDRESS}],5m)>{$ICMP.RESPONSE.TIME.WARN:"WAN3"} and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: High ICMP response time on WAN3 (over {$ICMP.RESPONSE.TIME.WARN:"WAN3"}s for 5m)
+    opdata: 'Average: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The 5-minute average round trip to this WAN address is above the threshold. For a WAN on satellite or LTE, raise {$ICMP.RESPONSE.TIME.WARN:"WAN3"} on the host.
+    dependencies:
+    - name: High ICMP packet loss on WAN3 (over {$ICMP.LOSS.WARN:"WAN3"}% for 5m)
+      expression: '{$SFOS.WAN3.CHECK}=1 and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN3.ADDRESS}],5m)>{$ICMP.LOSS.WARN:"WAN3"} and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN3.ADDRESS}],5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: WAN3 address unreachable
+      expression: '{$SFOS.WAN3.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: c19b20cd2e27495c983e53ebf4231617
+    expression: '{$SFOS.WAN4.CHECK}=1 and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN4.ADDRESS}],5m)>{$ICMP.LOSS.WARN:"WAN4"} and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN4.ADDRESS}],5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: High ICMP packet loss on WAN4 (over {$ICMP.LOSS.WARN:"WAN4"}% for 5m)
+    opdata: 'Loss: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: Packet loss to this WAN address has stayed above the threshold for 5 minutes. Total loss is reported by the unreachable alerts instead.
+    dependencies:
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: WAN4 address unreachable
+      expression: '{$SFOS.WAN4.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    tags:
+    - tag: scope
+      value: performance
+  - uuid: c50c9cd31401487a8a642ec70fb69fb3
+    expression: '{$SFOS.WAN4.CHECK}=1 and avg(/Sophos XGS Firewall SNMP/icmppingsec[{$SFOS.WAN4.ADDRESS}],5m)>{$ICMP.RESPONSE.TIME.WARN:"WAN4"} and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    name: High ICMP response time on WAN4 (over {$ICMP.RESPONSE.TIME.WARN:"WAN4"}s for 5m)
+    opdata: 'Average: {ITEM.LASTVALUE1}'
+    priority: WARNING
+    description: The 5-minute average round trip to this WAN address is above the threshold. For a WAN on satellite or LTE, raise {$ICMP.RESPONSE.TIME.WARN:"WAN4"} on the host.
+    dependencies:
+    - name: High ICMP packet loss on WAN4 (over {$ICMP.LOSS.WARN:"WAN4"}% for 5m)
+      expression: '{$SFOS.WAN4.CHECK}=1 and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN4.ADDRESS}],5m)>{$ICMP.LOSS.WARN:"WAN4"} and min(/Sophos XGS Firewall SNMP/icmppingloss[{$SFOS.WAN4.ADDRESS}],5m)<100 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and ({$SFOS.WAN2.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN2.ADDRESS}],#3)=0) and ({$SFOS.WAN3.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN3.ADDRESS}],#3)=0) and ({$SFOS.WAN4.CHECK}=0 or max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0) and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: WAN4 address unreachable
+      expression: '{$SFOS.WAN4.CHECK}=1 and max(/Sophos XGS Firewall SNMP/icmpping[{$SFOS.WAN4.ADDRESS}],#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)'
+    tags:
+    - tag: scope
+      value: performance

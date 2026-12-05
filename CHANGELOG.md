@@ -2,6 +2,14 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.14.0 — 2026-12-05
+
+- **Multi-WAN:** up to four WANs. WAN1 is the host address; WAN2 to WAN4 are set with `{$SFOS.WANn.ADDRESS}` and `{$SFOS.WANn.CHECK}` = 1 (WAN2 macros unchanged). *Unavailable by ICMP ping* now fires only when every WAN that is turned on fails.
+- Renamed (same IDs, history kept): *Host address unreachable, reachable on second WAN address* → *Host address (WAN1) unreachable, reachable on another WAN*; *Second WAN address unreachable* → *WAN2 address unreachable*. New *WAN3/WAN4 address unreachable*.
+- **ICMP packet loss and response time** per WAN, with Warnings over `{$ICMP.LOSS.WARN}` (20%) and `{$ICMP.RESPONSE.TIME.WARN}` (0.15 s), settable per WAN with context.
+- VPN peer checks cover WAN1 to WAN4 (tunnel names like `AA3_BB4`).
+- `set_snmpv3_interface.py` 1.4.0: `--set-macros` asks for WAN2 to WAN4 addresses; `-` removes one.
+
 ## 1.13.1 — 2026-12-05
 
 - Checked against an SNMP walk of SFOS 23.0 on an XGS 126: the IPS signature version, the five new services, the HA items and the license expiry format (`Dec 31 2999`, `Sep 28 2024`) are all reported as expected.
