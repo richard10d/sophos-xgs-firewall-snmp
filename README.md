@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.15.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.15.2 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 

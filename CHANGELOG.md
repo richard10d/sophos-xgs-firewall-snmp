@@ -2,6 +2,11 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.15.2 — 2026-12-05
+
+- Fixed importing the 7.0 and 8.0 files: Zabbix 7.0 and later reject an "In range" step whose upper limit equals its lower limit (`Invalid parameter "/52/preprocessing/1/params/2"`). *Zabbix uplink: up* and *VPN site WAN reachable* now keep values of 1 or more, with no upper limit; behaviour is unchanged.
+- The build now also runs every preprocessing step through the Zabbix 7.0/8.0 item API rules, which are stricter than the import check.
+
 ## 1.15.1 — 2026-12-05
 
 - `oct0` (the internal link to the Xstream Flow Processor on XGS 2100 and up) is no longer discovered as an interface. Its items are removed after the lost-resource period.

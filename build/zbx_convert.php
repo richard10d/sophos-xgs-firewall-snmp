@@ -140,13 +140,45 @@ try {
 		$data = (new CDefaultImportConverter($schema))->convert($data);
 		$data = (new CImportDataNormalizer($schema))->normalize($data);
 		$data = $data['zabbix_export'] ?? $data;
+
+		// 7.0+: run every preprocessing step through the item API's own parameter rules, which are
+		// stricter than the import schema (e.g. "In range" needs max > min).
+		$nsteps = 0;
+		if (defined('API_PREPROC_PARAMS')) {
+			$check_steps = static function ($o, $where) use (&$check_steps, &$nsteps) {
+				if (!is_array($o)) {
+					return;
+				}
+				foreach ($o['preprocessing'] ?? [] as $i => $step) {
+					$params = $step['parameters'] ?? $step['params'] ?? [];
+					if ($params === [] || $params === '') {
+						continue;
+					}
+					$value = is_array($params) ? implode("\n", $params) : $params;
+					$rule = ['type' => API_PREPROC_PARAMS, 'flags' => API_ALLOW_USER_MACRO | API_ALLOW_LLD_MACRO,
+						'preproc_type' => ['value' => $step['type']]];
+					$error = '';
+					if (!CApiInputValidator::validate($rule, $value, $where.'/preprocessing/'.($i + 1), $error)) {
+						throw new Exception(($o['key'] ?? $o['name'] ?? '?').': '.$error);
+					}
+					$nsteps++;
+				}
+				foreach ($o as $k => $v) {
+					if ($k !== 'preprocessing' && is_array($v)) {
+						$check_steps($v, $where);
+					}
+				}
+			};
+			$check_steps($data, '');
+		}
 		$t = reset($data['templates']);
 		$n = static fn($a) => is_array($a) ? count($a) : 0;
 		$rules = $t['discovery_rules'] ?? [];
 		$protos = array_sum(array_map(static fn($r) => $n($r['item_prototypes'] ?? []), $rules));
 		echo "OK native ".ZABBIX_EXPORT_VERSION.": template '".$t['template']."', items ".$n($t['items'] ?? [])
 			.", discovery rules ".$n($rules).", item prototypes $protos, macros ".$n($t['macros'] ?? [])
-			.", triggers ".$n($data['triggers'] ?? []).", $nformulas formulas and $ntriggers trigger expressions valid\n";
+			.", triggers ".$n($data['triggers'] ?? []).", $nformulas formulas and $ntriggers trigger expressions valid"
+			.(defined('API_PREPROC_PARAMS') ? ", $nsteps preprocessing steps pass the item API rules" : "")."\n";
 	}
 }
 catch (Throwable $e) {

@@ -12,7 +12,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.15.1.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.15.2.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -3681,7 +3681,7 @@ zabbix_export:
         - type: IN_RANGE
           parameters:
           - '1'
-          - '1'
+          - ''
           error_handler: DISCARD_VALUE
         tags:
         - tag: component
@@ -4117,7 +4117,7 @@ zabbix_export:
       - type: IN_RANGE
         parameters:
         - '1'
-        - '1'
+        - ''
         error_handler: DISCARD_VALUE
       tags:
       - tag: component
