@@ -2,6 +2,10 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.15.1 — 2026-12-05
+
+- `oct0` (the internal link to the Xstream Flow Processor on XGS 2100 and up) is no longer discovered as an interface. Its items are removed after the lost-resource period.
+
 ## 1.15.0 — 2026-12-05
 
 - **VPN groups:** peer correlation now only matches firewalls with the same `{$SFOS.VPN.GROUP}` (e.g. a Client code), so site codes can repeat across Clients safely. Firewalls without a group take no part in peer correlation and their tunnels keep normal alerts. **Action needed:** set the group on firewalls that should keep peer correlation; until then their tunnels raise normal alerts.

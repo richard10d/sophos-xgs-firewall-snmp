@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.15.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.15.1.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -3860,8 +3860,8 @@ zabbix_export:
     - macro: '{$NET.IF.IFNAME.MATCHES}'
       value: ^.+$
     - macro: '{$NET.IF.IFNAME.NOT_MATCHES}'
-      value: ^(lo|xfrm[0-9]+|ipsec[0-9]+|tun[0-9]+|gre[0-9]+|gretap[0-9]+|erspan[0-9]+|sit[0-9]+|ip6tnl[0-9]+|ip6gre[0-9]+|ip_vti[0-9]+|ip6_vti[0-9]+|dummy[0-9]+|ifb[0-9]+|teql[0-9]+|imq[0-9]+|mv-[a-z0-9]+|mvmgmt[0-9]+|pport_[a-z0-9_]+|spq)$
-      description: Loopback, xfrm tunnel, kernel virtual and XGS switch-chip interfaces (mv-pcimux0, mvmgmt0, pport_*, spq).
+      value: ^(lo|xfrm[0-9]+|ipsec[0-9]+|tun[0-9]+|gre[0-9]+|gretap[0-9]+|erspan[0-9]+|sit[0-9]+|ip6tnl[0-9]+|ip6gre[0-9]+|ip_vti[0-9]+|ip6_vti[0-9]+|dummy[0-9]+|ifb[0-9]+|teql[0-9]+|imq[0-9]+|oct[0-9]+|mv-[a-z0-9]+|mvmgmt[0-9]+|pport_[a-z0-9_]+|spq)$
+      description: Loopback, xfrm tunnel, kernel virtual and XGS internal interfaces (oct0 to the Xstream Flow Processor; switch-chip mv-pcimux0, mvmgmt0, pport_*, spq).
     - macro: '{$NET.IF.IFOPERSTATUS.NOT_MATCHES}'
       value: ^6$
       description: Ignore notPresent(6).

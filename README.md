@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.15.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.15.1 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -220,7 +220,7 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$SFOS.VPN.PARENT.CHECK}` | 1 | 0 = plain tunnel-down alert (no gateway tie) |
 | `{$SFOS.VPN.DOWN.TIME}` | 3m | Tunnel must be inactive this long |
 | `{$SFOS.VPN.TYPE.MATCHES}` | ^(2\|3)$ | Add 1 to include host-to-host connections |
-| `{$NET.IF.IFNAME.NOT_MATCHES}` | lo, xfrm, kernel tunnels, XGS switch-chip interfaces | Interfaces never discovered for link alerts |
+| `{$NET.IF.IFNAME.NOT_MATCHES}` | lo, xfrm, kernel tunnels, XGS internal interfaces (oct0, switch chip) | Interfaces never discovered for link alerts |
 | `{$SFOS.TEMP.WARN:"CPU"}` / `{$SFOS.TEMP.CRIT:"CPU"}` | 85 / 95 | Temperature thresholds per sensor (CPU or NPU) |
 | `{$SFOS.FAN.CONTROL:"Fan 2"}` | 1 | 0 silences one fan position |
 | `{$SFOS.POE.UTIL.WARN}` | 90 | PoE warning, percent of the port's limit |
