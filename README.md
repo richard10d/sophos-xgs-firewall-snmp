@@ -14,7 +14,7 @@ Each Zabbix version has its own folder. Use the file that matches your Zabbix se
 
 | Zabbix | Template file | Status |
 | --- | --- | --- |
-| 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | Last tested on a 6.0 server with version 1.15.0 (XGS 116, 126 and 2100). Later versions pass Zabbix 6.0's import validation but aren't tested on 6.0 |
+| 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | **Frozen at 1.15.2, no longer maintained.** Last tested on a 6.0 server with 1.15.0 (XGS 116, 126 and 2100). New features go into the 7.0 and 8.0 files only |
 | 7.0 LTS | [`zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml) | Passes Zabbix 7.0's import and item API validation; never tested on a 7.0 server |
 | 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested.** In use on a Zabbix 8.0 server from version 1.15.2; the version tested going forward |
 
@@ -48,7 +48,7 @@ How the parent tie works: Zabbix can't make a discovered trigger depend on a tri
 
 ## Requirements
 
-- Zabbix server or proxy **6.0.13 or later**, 7.0 or 8.0, with the matching template file from the table above.
+- Zabbix server or proxy **7.0 or 8.0**, with the matching template file from the table above. Zabbix **6.0.13 or later** can use the frozen 6.0 file (version 1.15.2).
 - Sophos Firewall running SFOS, with the SFOS-FIREWALL-MIB (enterprise OID 1.3.6.1.4.1.2604.5). Hardware sensors need SFOS v22 or later, and the REST API features need v23 or later.
 - Zabbix admin rights, and super admin or equivalent on the Sophos Firewall.
 - fping installed on the server or proxy that polls the firewall (for the ICMP check).
@@ -545,16 +545,17 @@ unset C
 
 | Path | What it is |
 | --- | --- |
-| `zabbix-6.0/` | The template for Zabbix 6.0. **This is the source file**: make every change here. |
-| `zabbix-7.0/`, `zabbix-8.0/` | Built from the 6.0 file. Don't edit these by hand. |
-| `tools/` | The dashboard script, for all three versions. |
-| `build/` | The build script that makes the 7.0 and 8.0 files. |
+| `zabbix-7.0/` | The template for Zabbix 7.0. **This is the source file**: make every change here. |
+| `zabbix-8.0/` | Built from the 7.0 file. Don't edit it by hand. |
+| `zabbix-6.0/` | Frozen at version 1.15.2 for Zabbix 6.0 users. Not built or changed any more. |
+| `tools/` | The SNMPv3 and dashboard scripts. |
+| `build/` | The build script that makes the 8.0 file. |
 
 To make a new release:
 
-1. Edit `zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml` and update the version number in its description.
-2. Run `python3 build/build_templates.py --fetch`. It downloads the Zabbix 6.0, 7.0 and 8.0 front-end source, then runs each version's own import validation and converters on the 6.0 file, the same steps Zabbix takes when you import an older file. It writes the 7.0 and 8.0 files, checks each one with its own version's strict import validation, and checks that all three keep the same element IDs. It needs PHP 8 with bcmath, Python 3 with PyYAML, and git.
-3. Add the release to `CHANGELOG.md`, commit, then on GitHub create a release tagged with the version (for example `v1.6.0`). Attach the three template files, renamed with their Zabbix version, for example `Sophos_XGS_Firewall_SNMP_zabbix-7.0.yaml`.
+1. Edit `zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml` and update the version number in its description.
+2. Run `python3 build/build_templates.py --fetch`. It downloads the Zabbix 7.0 and 8.0 front-end source, checks the 7.0 file with Zabbix 7.0's strict import validation and item API rules, then runs Zabbix 8.0's own import validation and converters on it, the same steps Zabbix takes when you import a 7.0 file. It writes the 8.0 file, checks it with 8.0's strict import validation and item API rules, and checks that both keep the same element IDs. It needs PHP 8 with bcmath, Python 3 with PyYAML, and git.
+3. Add the release to `CHANGELOG.md`, commit, then on GitHub create a release tagged with the version (for example `v1.16.0`). Attach the 7.0 and 8.0 template files, renamed with their Zabbix version, for example `Sophos_XGS_Firewall_SNMP_zabbix-8.0.yaml`. Zabbix 6.0 users stay on the v1.15.2 release.
 
 ## License
 

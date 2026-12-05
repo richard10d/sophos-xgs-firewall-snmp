@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Richard Roderick (10D Tech)
 # SPDX-License-Identifier: MIT
-"""Builds the Zabbix 7.0 and 8.0 templates from the Zabbix 6.0 template.
+"""Builds the Zabbix 8.0 template from the Zabbix 7.0 template.
 
-zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml is the source. Make changes there, then
-run this script. For each newer version it:
-  1. runs that Zabbix version's own import validation and converters on the 6.0
-     file, the same steps Zabbix runs when you import a 6.0 file,
+zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml is the source. Make changes there, then
+run this script. It checks the 7.0 file with Zabbix 7.0's own strict import and
+item API validation, and for each newer version it:
+  1. runs that Zabbix version's own import validation and converters on the 7.0
+     file, the same steps Zabbix runs when you import a 7.0 file,
   2. applies the few text differences between versions (see VERSION_TEXT),
   3. writes zabbix-<version>/Sophos_XGS_Firewall_SNMP.yaml,
   4. checks the result with that version's strict import validation, as a
      native file of that version, and checks every version keeps the same UUIDs.
+
+zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml is frozen at version 1.15.2 (last tested
+on a 6.0 server with 1.15.0). It is kept for Zabbix 6.0 users and is no longer
+built or changed.
 
 Needs PHP 8 (with bcmath, ctype, json, mbstring and xml), Python 3 with PyYAML,
 and git. --fetch downloads the Zabbix front-end source it needs into
@@ -31,19 +36,15 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FILE = 'Sophos_XGS_Firewall_SNMP.yaml'
-SOURCE = '6.0'
-TARGETS = ['7.0', '8.0']
+SOURCE = '7.0'
+TARGETS = ['8.0']
+FROZEN = '6.0'   # kept as is, never rebuilt
 SRC_DIR = os.path.join(HERE, '.zabbix-src')
 NOTICE = '# Copyright (c) 2026 Richard Roderick (10D Tech)\n# SPDX-License-Identifier: MIT\n'
 
-# Text that differs between versions: (old text in the 6.0 file, new text per version).
-API_KEY_60 = ('SFOS v23 REST API key (read-only admin). Set on each host as Secret text, except on Zabbix 6.0 '
-              'with {$SFOS.API.URL} set: there it must be Text, because 6.0 masks Secret text in discovery '
-              'scripts. Empty = REST API features off.')
-API_KEY_NEW = 'SFOS v23 REST API key (read-only admin). Set on each host as Secret text. Empty = REST API features off.'
+# Text that differs between versions: (text in the 7.0 source, text in that version).
 VERSION_TEXT = {
-    '7.0': [('Format: Zabbix 6.0.', 'Format: Zabbix 7.0.'), (API_KEY_60, API_KEY_NEW)],
-    '8.0': [('Format: Zabbix 6.0.', 'Format: Zabbix 8.0.'), (API_KEY_60, API_KEY_NEW)],
+    '8.0': [('Format: Zabbix 7.0.', 'Format: Zabbix 8.0.')],
 }
 
 
@@ -138,7 +139,7 @@ def main():
             if not hits:
                 sys.exit('%s: text to change not found in the source: %r' % (v, old[:60]))
         if uuids(data, set()) != src_uuids:
-            sys.exit('%s: UUIDs differ from the 6.0 source; upgrades would lose history.' % v)
+            sys.exit('%s: UUIDs differ from the %s source; upgrades would lose history.' % (v, SOURCE))
 
         dest_dir = os.path.join(ROOT, 'zabbix-' + v)
         os.makedirs(dest_dir, exist_ok=True)

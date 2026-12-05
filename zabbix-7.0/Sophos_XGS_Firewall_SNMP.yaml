@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Richard Roderick (10D Tech)
 # SPDX-License-Identifier: MIT
-# Zabbix 7.0 template: Sophos XGS Firewall SNMP. Built from zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml by build/build_templates.py; edit the 6.0 file, not this one.
+# Zabbix 7.0 templates: Sophos XGS Firewall SNMP and Zabbix Internet Uplink. This is the source file for Zabbix 7.0 and 8.0; see build/build_templates.py.
 zabbix_export:
   version: '7.0'
   template_groups:
