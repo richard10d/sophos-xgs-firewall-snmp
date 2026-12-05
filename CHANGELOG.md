@@ -2,6 +2,10 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.14.1 — 2026-12-05
+
+- VLAN sub-interfaces no longer get error and discard items or their alerts; they keep link state and traffic. Physical problems are counted, and alert, on the parent port. Existing VLAN error items are removed at the next discovery (after the lost-resource period).
+
 ## 1.14.0 — 2026-12-05
 
 - **Multi-WAN:** up to four WANs. WAN1 is the host address; WAN2 to WAN4 are set with `{$SFOS.WANn.ADDRESS}` and `{$SFOS.WANn.CHECK}` = 1 (WAN2 macros unchanged). *Unavailable by ICMP ping* now fires only when every WAN that is turned on fails.

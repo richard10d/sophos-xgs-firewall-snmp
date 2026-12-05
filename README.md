@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.14.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.14.1 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -36,7 +36,7 @@ Other design points:
 
 - Interface items are keyed by **interface name**, not ifIndex. When SFOS adds or removes xfrm interfaces and renumbers ifIndex, history and triggers stay attached to the right port.
 - Only **admin-up** interfaces are discovered. A link alert also checks admin status at alert time, so a port disabled between discovery runs won't alert.
-- **VPN interfaces get traffic only.** xfrm tunnel interfaces get traffic graphs and no alerts. RED tunnels (`reds2`, `reds3`…, matched by `{$NET.IF.VPN.MATCHES}`) report as Ethernet, so they're discovered with the ports, but they get only link state and traffic: no error, discard or speed items. Real interfaces (physical, VLAN, bridge, LAG) get all of them. Tunnel up/down comes from the SFOS VPN table, by connection name, tied to its local gateway port.
+- **VPN interfaces get traffic only.** xfrm tunnel interfaces get traffic graphs and no alerts. RED tunnels (`reds2`, `reds3`…, matched by `{$NET.IF.VPN.MATCHES}`) report as Ethernet, so they're discovered with the ports, but they get only link state and traffic: no error, discard or speed items. Physical, bridge and LAG interfaces get all of them. VLAN sub-interfaces get link state (tied to their parent port) and traffic only: errors and discards happen on the physical port and are counted there, so the VLAN copies would always read 0. Tunnel up/down comes from the SFOS VPN table, by connection name, tied to its local gateway port.
 - Also monitored: CPU, memory, swap, disk, uptime/reboot, firmware change, HA state and failover, packet errors and discards per interface, IPS and web filter signature versions (with an alert when they stop updating), and twelve SFOS services (see [Services and licenses](#services-and-licenses)).
 - **Host inventory** is filled from SNMP: name, model, serial number, firmware, the HA peer's serial number (*Serial number B*), and the **Contact** and **Location** set under *Administration > SNMP* on the firewall, plus the full system description (*OS (full details)*).
 - **Licenses:** the subscriptions each firewall holds, with alerts before they expire. Features the firewall isn't licensed for are left out.
