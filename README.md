@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.12.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.13.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -36,8 +36,9 @@ Other design points:
 
 - Interface items are keyed by **interface name**, not ifIndex. When SFOS adds or removes xfrm interfaces and renumbers ifIndex, history and triggers stay attached to the right port.
 - Only **admin-up** interfaces are discovered. A link alert also checks admin status at alert time, so a port disabled between discovery runs won't alert.
-- **xfrm interfaces are not alerted on.** They get traffic graphs only. Tunnel up/down comes from the SFOS VPN table, by connection name, tied to its local gateway port.
-- Also monitored: CPU, memory, swap, disk, uptime/reboot, firmware change, HA state and failover, and key SFOS services (see [Services and licenses](#services-and-licenses)).
+- **VPN interfaces get traffic only.** xfrm tunnel interfaces get traffic graphs and no alerts. RED tunnels (`reds2`, `reds3`…, matched by `{$NET.IF.VPN.MATCHES}`) report as Ethernet, so they're discovered with the ports, but they get only link state and traffic: no error, discard or speed items. Real interfaces (physical, VLAN, bridge, LAG) get all of them. Tunnel up/down comes from the SFOS VPN table, by connection name, tied to its local gateway port.
+- Also monitored: CPU, memory, swap, disk, uptime/reboot, firmware change, HA state and failover, packet errors and discards per interface, IPS and web filter signature versions (with an alert when they stop updating), and twelve SFOS services (see [Services and licenses](#services-and-licenses)).
+- **Host inventory** is filled from SNMP: name, model, serial number, firmware, the HA peer's serial number (*Serial number B*), and the **Contact** and **Location** set under *Administration > SNMP* on the firewall, plus the full system description (*OS (full details)*).
 - **Licenses:** the subscriptions each firewall holds, with alerts before they expire. Features the firewall isn't licensed for are left out.
 - **WAN usage reporting:** weekly and monthly GB, average, peak and 95th percentile per WAN port, ready for Zabbix scheduled PDF reports.
 - **Interface names and zones (SFOS v23+):** items can carry the names assigned on the firewall, read from its REST API. WAN ports can be found by zone, and a zone change on any interface raises a Warning.
@@ -125,7 +126,7 @@ unset ZABBIX_API_TOKEN
 History in Zabbix belongs to each item. Another template's items use different keys from this one, so their history can't move across. You can keep it readable until it ages out:
 
 1. Host > Templates: remove the old Sophos and interface templates with **Unlink**, not "Unlink and clear", and click **Update**. The old items stay on the host with their history.
-2. Free the inventory fields. This template fills the host inventory fields **Name**, **Model**, **Serial number A** and **OS**, and Zabbix allows only one item per field ("Two items ... cannot populate one host inventory field"). In the host's Items list, open each leftover old item that fills one of them (typically device name, model, serial number and firmware) and set **Populates host inventory field** to **-None-**. Disabling the item isn't enough.
+2. Free the inventory fields. This template fills the host inventory fields **Name**, **Model**, **Serial number A**, **Serial number B**, **OS**, **OS (full details)**, **Contact** and **Location**, and Zabbix allows only one item per field ("Two items ... cannot populate one host inventory field"). In the host's Items list, open each leftover old item that fills one of them (typically device name, model, serial number and firmware) and set **Populates host inventory field** to **-None-**. Disabling the item isn't enough.
 3. Host > Templates: link **Sophos XGS Firewall SNMP**. If the inventory error appears again, it names the field still taken; repeat step 2 for it.
 4. Stop the leftovers polling and alerting. In the host's Items list, filter to the old items, select them all and click **Disable**. Do the same for the old discovery rules.
 5. Old graphs remain available from each item's History link until the history and trend periods expire, typically 1 year for trends. After that, delete the disabled items.
@@ -203,7 +204,11 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$SFOS.WAN2.ADDRESS}` / `{$SFOS.WAN2.CHECK}` | empty / 0 | Second WAN address of a dual-WAN firewall; set the check to 1 to ping it too |
 | `{$SFOS.VPN.NAME.REGEX}` | `^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$` | Tunnel naming convention: local site, local WAN, peer site, peer WAN |
 | `{$SFOS.VPN.PEER.WINDOW}` | 3m | A peer WAN counts as reachable if it answered ping within this time |
-| `{$SFOS.SERVICE.EXPECTED:"ips"}` | 0 | 1 = alert when that service isn't running. Contexts: dns, ha, ips, sslvpn, ipsec, database, network |
+| `{$NET.IF.ERRORS.WARN:"Port2"}` / `{$NET.IF.DISCARDS.WARN:"Port2"}` | 2 / 10 | Errors / discarded packets per second, sustained 5 minutes, before a Warning |
+| `{$NET.IF.VPN.MATCHES}` | `^reds[0-9]+$` | Interfaces that are VPN tunnels but report as Ethernet (RED); link state and traffic only |
+| `{$SFOS.SERVICE.EXPECTED:"ips"}` | 0 | 1 = alert when that service isn't running. Contexts: dns, ha, ips, sslvpn, ipsec, database, network, av, webserver, ntp, logging, ssh |
+| `{$SFOS.SIG.IPS.MAXAGE}` / `{$SFOS.SIG.IPS.CHECK}` | 7d / 1 | Alert if the IPS signature version hasn't changed for this long while the IPS service runs; 0 turns it off |
+| `{$SFOS.SIG.WEBCAT.MAXAGE}` / `{$SFOS.SIG.WEBCAT.CHECK}` | 14d / 0 | The same for web filter categories; off by default, set the check to 1 on firewalls with Web Protection |
 | `{$SFOS.SERVICE.DOWN.TIME}` | 15m | How long an expected service may be not running before it alerts |
 | `{$SFOS.LIC.EXPIRY.WARN}` / `{$SFOS.LIC.EXPIRY.CRIT}` | 30 / 7 | Days before expiry for the Warning / High license alerts |
 | `{$SFOS.LIC.CONTROL:"Web Protection"}` | 1 | 0 silences one license, e.g. one the Client chose not to renew |
@@ -450,7 +455,7 @@ Without these macros, a firewall behaves as before: one address, one ping.
 
 ## Services and licenses
 
-**Services.** Seven core SFOS services are checked every 5 minutes: DNS, HA, IPS, SSL VPN, IPsec VPN, Database and Network. Each reports one of eight states (untouched, stopped, initializing, running, exiting, dead, frozen, unregistered).
+**Services.** Twelve SFOS services are checked every 5 minutes: DNS, HA, IPS, SSL VPN, IPsec VPN, Database, Network, Antivirus (`av`), Web server (`webserver`, the admin console and user portal), NTP (`ntp`), Logging (`logging`) and SSH (`ssh`). Each reports one of eight states (untouched, stopped, initializing, running, exiting, dead, frozen, unregistered).
 
 - **Dead or frozen** always alerts (Average). That means a service that should be running has crashed or hung.
 - **Stopped or untouched** doesn't alert by default, because that's how a service looks when it's unlicensed or not in use: IPS without a subscription, HA on a standalone firewall, SSL VPN at a site that doesn't use it.
@@ -465,6 +470,8 @@ Without these macros, a firewall behaves as before: one address, one ping.
 | License X has expired | High | The status is expired or deactivated, and Zabbix saw the license subscribed or in trial within the last `{$SFOS.LIC.ACTIVE.LOOKBACK}` (365 days) |
 
 Licenses that were already expired when Zabbix first found them, such as an old trial or a subscription the Client let go before monitoring started, never alert. A license that lapses while monitored does. The expired alert also clears by itself once the license hasn't been active for `{$SFOS.LIC.ACTIVE.LOOKBACK}`. To make this possible, license status history is kept for 400 days, with an unchanged status stored once a day.
+
+**Signature updates.** *IPS signature version* and *Web filter signature version* are read hourly. *IPS signatures not updated for 7d* fires when the IPS service is running but the version hasn't changed in `{$SFOS.SIG.IPS.MAXAGE}`, which usually means pattern updates are failing: no internet, DNS, or an expired license. It can only fire once Zabbix has that much history. The web filter alert works the same way but is off by default; set `{$SFOS.SIG.WEBCAT.CHECK}` = `1` on firewalls with Web Protection.
 
 If a Client chooses not to renew a subscription, set `{$SFOS.LIC.CONTROL:"<license name>"}` = `0` on that host, for example `{$SFOS.LIC.CONTROL:"Web Protection"}`, and its alerts stop.
 

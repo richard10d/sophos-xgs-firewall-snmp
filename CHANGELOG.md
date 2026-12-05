@@ -2,6 +2,15 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.13.0 — 2026-12-05
+
+- **Inventory:** System contact, location and description (SNMPv2-MIB) fill the inventory *Contact*, *Location* and *OS (full details)* fields. The HA peer's serial number fills *Serial number B*.
+- **Interface discards:** inbound and outbound discarded packets per real interface, with *High discard rate* (Warning, `{$NET.IF.DISCARDS.WARN}`, default 10/s for 5m).
+- **VPN interfaces:** RED tunnel interfaces (`{$NET.IF.VPN.MATCHES}`, default `^reds[0-9]+$`) keep link state and traffic only. Their error and speed items are removed, and they get no discard items. xfrm tunnels are unchanged (traffic only).
+- **Signature versions:** IPS and web filter signature versions, with *IPS signatures not updated for 7d* (only while the IPS service runs) and an opt-in web filter equivalent.
+- **Services:** Antivirus, Web server, NTP, Logging and SSH join the service checks, with the same expected-service macro (contexts `av`, `webserver`, `ntp`, `logging`, `ssh`).
+- **HA:** HA configuration mode item (information only; no new HA alerts).
+
 ## 1.12.0 — 2026-12-04
 
 - *Link down* (and the VLAN variant) fires only for ports that had link within `{$NET.IF.LINK.SEEN.WINDOW}` (30d). Enabled ports with nothing plugged in, such as empty bridge members, no longer alert.

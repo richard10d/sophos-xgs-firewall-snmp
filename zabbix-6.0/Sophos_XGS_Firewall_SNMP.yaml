@@ -12,7 +12,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.12.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.13.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -201,6 +201,107 @@ zabbix_export:
         tags:
         - tag: scope
           value: notice
+    - uuid: ad9a35646dca4efbb3a868fa46ad3d2f
+      name: System contact
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.2.1.1.4.0
+      key: system.contact[sysContact.0]
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      description: 'SNMPv2-MIB sysContact: the Contact person set under Administration > SNMP.'
+      inventory_link: CONTACT
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: c973ff9e8174446784b456068f81e639
+      name: System location
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.2.1.1.6.0
+      key: system.location[sysLocation.0]
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      description: 'SNMPv2-MIB sysLocation: the Location set under Administration > SNMP.'
+      inventory_link: LOCATION
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: 6c2cac78bfb94e27ad5a250cb13227e8
+      name: System description
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.2.1.1.1.0
+      key: system.descr[sysDescr.0]
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      description: SNMPv2-MIB sysDescr.
+      inventory_link: OS_FULL
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: inventory
+    - uuid: b52774c59e454c6dbd41eead34935dc6
+      name: IPS signature version
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.6.0
+      key: sfos.sig.ips
+      delay: 1h
+      history: 30d
+      trends: '0'
+      value_type: CHAR
+      description: SFOS-FIREWALL-MIB sfosIPSVersion. Alerts if it has not changed for {$SFOS.SIG.IPS.MAXAGE} while the IPS service runs.
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: security
+    - uuid: d3a292e3b6974e02b05cd4ea61661cee
+      name: Web filter signature version
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.5.0
+      key: sfos.sig.webcat
+      delay: 1h
+      history: 30d
+      trends: '0'
+      value_type: CHAR
+      description: SFOS-FIREWALL-MIB sfosWebcatVersion. Alerts only where {$SFOS.SIG.WEBCAT.CHECK} is 1 (Web Protection licensed).
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: security
+      triggers:
+      - uuid: 96f6a5d84c1b464494f9646cd023afd8
+        expression: '{$SFOS.SIG.WEBCAT.CHECK}=1 and last(/Sophos XGS Firewall SNMP/sfos.sig.webcat,#1:now-{$SFOS.SIG.WEBCAT.MAXAGE})=last(/Sophos XGS Firewall SNMP/sfos.sig.webcat)'
+        name: Web filter signatures not updated for {$SFOS.SIG.WEBCAT.MAXAGE}
+        opdata: 'Version: {ITEM.LASTVALUE2}'
+        priority: WARNING
+        description: 'Only where {$SFOS.SIG.WEBCAT.CHECK}=1: the web filter category version has not changed for {$SFOS.SIG.WEBCAT.MAXAGE}. Needs that much history before it can fire.'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: security
     - uuid: 9ccc8e6149cf4d2d843d6cac390e0281
       name: Memory utilization
       type: SNMP_AGENT
@@ -321,6 +422,41 @@ zabbix_export:
       trends: '0'
       valuemap:
         name: SFOS HA state
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: ha
+    - uuid: 26535e89696549f09635b0fbf70c5a73
+      name: HA peer serial number (appliance key)
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.3.0
+      key: sfos.ha.peer.serial
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      description: SFOS-FIREWALL-MIB sfosDevicePeerAppKey. Empty or N/A without HA.
+      inventory_link: SERIALNO_B
+      preprocessing:
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      tags:
+      - tag: component
+        value: ha
+    - uuid: 22accfba344947ab8ea74d575376c860
+      name: HA configuration mode
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.6.0
+      key: sfos.ha.config.mode
+      delay: 1h
+      history: 7d
+      trends: '0'
+      value_type: CHAR
+      description: SFOS-FIREWALL-MIB sfosDeviceHAConfigMode (active-passive or active-active).
       preprocessing:
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
@@ -596,6 +732,201 @@ zabbix_export:
         dependencies:
         - name: Service Network is dead or frozen
           expression: last(/Sophos XGS Firewall SNMP/sfos.service[network])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[network])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+    - uuid: e51215ea859448c2941c8ae55cd96b1b
+      name: Service Antivirus status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.6.0
+      key: sfos.service[av]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 827ca63ca8984d50a53b135ad5283fff
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[av])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[av])=6
+        name: Service Antivirus is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+      - uuid: f4bec9f795954c4b880a9e55537c658f
+        expression: '{$SFOS.SERVICE.EXPECTED:"av"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[av],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service Antivirus is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"av"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service Antivirus is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[av])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[av])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+    - uuid: fde44bec63ed4c8d85a72d2509369548
+      name: Service Web server status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.11.0
+      key: sfos.service[webserver]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 2f8f4741d9ea40cc899dd72ae61ca889
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[webserver])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[webserver])=6
+        name: Service Web server is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+      - uuid: d9802c5f288f4492acb9b2101024e79f
+        expression: '{$SFOS.SERVICE.EXPECTED:"webserver"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[webserver],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service Web server is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"webserver"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service Web server is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[webserver])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[webserver])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+    - uuid: 6709fae338804a4dbb16d3adccba9e7b
+      name: Service NTP status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.12.0
+      key: sfos.service[ntp]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: bbc3939a43d5442992367dd36601d4a1
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[ntp])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ntp])=6
+        name: Service NTP is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+      - uuid: 72be32f260874e9ab7f62ce25ac62b04
+        expression: '{$SFOS.SERVICE.EXPECTED:"ntp"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[ntp],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service NTP is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"ntp"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service NTP is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[ntp])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ntp])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+    - uuid: 0d835049fccf44098fa335a57062836b
+      name: Service Logging status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.18.0
+      key: sfos.service[logging]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: f8f7dc7fc7054ec78035435d5ff015a9
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[logging])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[logging])=6
+        name: Service Logging is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+      - uuid: 669649431be5496a83c74240560c62da
+        expression: '{$SFOS.SERVICE.EXPECTED:"logging"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[logging],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service Logging is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"logging"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service Logging is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[logging])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[logging])=6
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+    - uuid: f9afa1d17c654078b0715c7e0e38b40f
+      name: Service SSH status
+      type: SNMP_AGENT
+      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.20.0
+      key: sfos.service[ssh]
+      delay: 5m
+      history: 7d
+      trends: '0'
+      valuemap:
+        name: SFOS service status
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: e3983a4cdb1d461f9e7f26cc184645b8
+        expression: last(/Sophos XGS Firewall SNMP/sfos.service[ssh])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ssh])=6
+        name: Service SSH is dead or frozen
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: service
+      - uuid: fcaf42f6b36f4186a6726b7061fa7747
+        expression: '{$SFOS.SERVICE.EXPECTED:"ssh"}=1 and count(/Sophos XGS Firewall SNMP/sfos.service[ssh],{$SFOS.SERVICE.DOWN.TIME},"eq","3")=0'
+        name: Service SSH is not running
+        opdata: 'State: {ITEM.LASTVALUE1}'
+        priority: AVERAGE
+        description: 'Fires only where {$SFOS.SERVICE.EXPECTED:"ssh"} is set to 1 on the host: the service has not reported running for {$SFOS.SERVICE.DOWN.TIME}. Services that are off because they are unlicensed or unused never alert unless marked as expected.'
+        dependencies:
+        - name: Service SSH is dead or frozen
+          expression: last(/Sophos XGS Firewall SNMP/sfos.service[ssh])=5 or last(/Sophos XGS Firewall SNMP/sfos.service[ssh])=6
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
         tags:
@@ -925,6 +1256,42 @@ zabbix_export:
           value: network
         - tag: interface
           value: '{#IFLABEL}'
+      - uuid: dda5a0439f464bbe86161dae03952541
+        name: 'Interface {#IFLABEL}: Inbound packets discarded'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+        key: net.if.in.discards[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFLABEL}'
+        description: 'IF-MIB ifInDiscards per second: packets dropped without an error, usually full buffers or congestion.'
+      - uuid: d78e2337168c4f5a89f37d348b7cc9af
+        name: 'Interface {#IFLABEL}: Outbound packets discarded'
+        type: SNMP_AGENT
+        snmp_oid: 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+        key: net.if.out.discards[{#IFNAME}]
+        delay: 3m
+        history: 7d
+        value_type: FLOAT
+        preprocessing:
+        - type: CHANGE_PER_SECOND
+          parameters:
+          - ''
+        tags:
+        - tag: component
+          value: network
+        - tag: interface
+          value: '{#IFLABEL}'
+        description: 'IF-MIB ifOutDiscards per second: packets dropped without an error, usually full buffers or congestion.'
       - uuid: 20a66ee82ac746498b66e6e47632ebc6
         name: 'Interface {#IFLABEL}: Speed'
         type: SNMP_AGENT
@@ -1789,6 +2156,23 @@ zabbix_export:
           value: performance
         - tag: interface
           value: '{#IFLABEL}'
+      - uuid: 5a929be5a3bc48e7a907def248e21dbf
+        expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1 and (min(/Sophos XGS Firewall SNMP/net.if.in.discards[{#IFNAME}],5m)>{$NET.IF.DISCARDS.WARN:"{#IFNAME}"} or min(/Sophos XGS Firewall SNMP/net.if.out.discards[{#IFNAME}],5m)>{$NET.IF.DISCARDS.WARN:"{#IFNAME}"})
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])<>1 or (max(/Sophos XGS Firewall SNMP/net.if.in.discards[{#IFNAME}],5m)<{$NET.IF.DISCARDS.WARN:"{#IFNAME}"}*0.8 and max(/Sophos XGS Firewall SNMP/net.if.out.discards[{#IFNAME}],5m)<{$NET.IF.DISCARDS.WARN:"{#IFNAME}"}*0.8)
+        name: 'Interface {#IFLABEL}: High discard rate (over {$NET.IF.DISCARDS.WARN:"{#IFNAME}"}/s for 5m)'
+        opdata: 'In: {ITEM.LASTVALUE2}, out: {ITEM.LASTVALUE3}'
+        priority: WARNING
+        description: Packets dropped by the interface (not errors) above {$NET.IF.DISCARDS.WARN:"{#IFNAME}"}/s for 5m, usually a congested link or full buffers. Raise the threshold with context for a port that drops unwanted traffic as a matter of course.
+        manual_close: 'YES'
+        dependencies:
+        - name: No SNMP data collection
+          expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+        tags:
+        - tag: scope
+          value: performance
+        - tag: interface
+          value: '{#IFLABEL}'
       - uuid: a636374f51194b38bdcf366e686c7c79
         expression: change(/Sophos XGS Firewall SNMP/net.if.speed[{#IFNAME}])<0 and last(/Sophos XGS Firewall SNMP/net.if.speed[{#IFNAME}])>0 and last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1
         recovery_mode: RECOVERY_EXPRESSION
@@ -2037,6 +2421,22 @@ zabbix_export:
           operator: LIKE
           value: ': Operational status'
           history: 35d
+      - name: 'VPN tunnel interfaces (RED): link state and traffic only'
+        step: '4'
+        filter:
+          conditions:
+          - macro: '{#IFNAME}'
+            value: '{$NET.IF.VPN.MATCHES}'
+            formulaid: A
+        operations:
+        - operationobject: ITEM_PROTOTYPE
+          operator: REGEXP
+          value: ': ((Inbound|Outbound) packets (with errors|discarded)|Speed)$'
+          discover: NO_DISCOVER
+        - operationobject: TRIGGER_PROTOTYPE
+          operator: REGEXP
+          value: ': (High (error|discard) rate|Ethernet has changed to lower speed)'
+          discover: NO_DISCOVER
     - uuid: 0a2cf566fece47479ca2be4e4443c953
       name: Interface zones discovery (REST API)
       type: SNMP_AGENT
@@ -3207,6 +3607,9 @@ zabbix_export:
     - macro: '{$NET.IF.CONTROL}'
       value: '1'
       description: Set to 0 with context, e.g. {$NET.IF.CONTROL:"Port7"}=0, to silence link alerts for one interface.
+    - macro: '{$NET.IF.DISCARDS.WARN}'
+      value: '10'
+      description: Discarded packets per second threshold.
     - macro: '{$NET.IF.DOWN.TIME}'
       value: 2m
       description: How long a port that had link must be down before alerting.
@@ -3227,6 +3630,9 @@ zabbix_export:
     - macro: '{$NET.IF.LINK.SEEN.WINDOW}'
       value: 30d
       description: '"Link down" alerts only for interfaces that had link within this window, so ports that were never connected (for example empty bridge members) stay quiet.'
+    - macro: '{$NET.IF.VPN.MATCHES}'
+      value: ^reds[0-9]+$
+      description: Interfaces that are VPN tunnels but report as Ethernet (RED tunnels). They get link state and traffic only, with no error, discard or speed items.
     - macro: '{$NET.IF.WAN.BUSY.PCT}'
       value: '80'
       description: Utilization (% of the plan speed) above which WAN time counts as busy in the reports.
@@ -3286,7 +3692,19 @@ zabbix_export:
       description: How long an expected service may report anything other than running before it alerts.
     - macro: '{$SFOS.SERVICE.EXPECTED}'
       value: '0'
-      description: 'Set to 1 with the service as context on hosts where it must run, e.g. {$SFOS.SERVICE.EXPECTED:"ips"}. Contexts: dns, ha, ips, sslvpn, ipsec, database, network.'
+      description: 'Set to 1 with the service as context on hosts where it must run, e.g. {$SFOS.SERVICE.EXPECTED:"ips"}. Contexts: dns, ha, ips, sslvpn, ipsec, database, network, av, webserver, ntp, logging, ssh.'
+    - macro: '{$SFOS.SIG.IPS.CHECK}'
+      value: '1'
+      description: 0 turns off the stale IPS signature alert.
+    - macro: '{$SFOS.SIG.IPS.MAXAGE}'
+      value: 7d
+      description: Alert if the IPS signature version has not changed for this long while the IPS service runs.
+    - macro: '{$SFOS.SIG.WEBCAT.CHECK}'
+      value: '0'
+      description: 1 turns on the stale web filter signature alert. Set it on firewalls with Web Protection.
+    - macro: '{$SFOS.SIG.WEBCAT.MAXAGE}'
+      value: 14d
+      description: Alert if the web filter category version has not changed for this long.
     - macro: '{$SFOS.SWAP.PUSED.MAX}'
       value: '80'
     - macro: '{$SFOS.TEMP.CRIT}'
@@ -3662,3 +4080,15 @@ zabbix_export:
     tags:
     - tag: scope
       value: ha
+  - uuid: cff7997d36cf4ecf9a5644a737bb4f19
+    expression: '{$SFOS.SIG.IPS.CHECK}=1 and last(/Sophos XGS Firewall SNMP/sfos.service[ips])=3 and last(/Sophos XGS Firewall SNMP/sfos.sig.ips,#1:now-{$SFOS.SIG.IPS.MAXAGE})=last(/Sophos XGS Firewall SNMP/sfos.sig.ips)'
+    name: IPS signatures not updated for {$SFOS.SIG.IPS.MAXAGE}
+    opdata: 'Version: {ITEM.LASTVALUE3}'
+    priority: WARNING
+    description: The IPS service is running but its signature version has not changed for {$SFOS.SIG.IPS.MAXAGE}. Check Backup & firmware > Pattern updates, the license, and the firewall's internet access. Needs {$SFOS.SIG.IPS.MAXAGE} of history before it can fire.
+    dependencies:
+    - name: No SNMP data collection
+      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: security
