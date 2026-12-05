@@ -2,6 +2,11 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 1.15.0 — 2026-12-05
+
+- **VPN groups:** peer correlation now only matches firewalls with the same `{$SFOS.VPN.GROUP}` (e.g. a Client code), so site codes can repeat across Clients safely. Firewalls without a group take no part in peer correlation and their tunnels keep normal alerts. **Action needed:** set the group on firewalls that should keep peer correlation; until then their tunnels raise normal alerts.
+- `set_snmpv3_interface.py` 1.5.0: `--set-macros` asks for the VPN group.
+
 ## 1.14.1 — 2026-12-05
 
 - VLAN sub-interfaces no longer get error and discard items or their alerts; they keep link state and traffic. Physical problems are counted, and alert, on the parent port. Existing VLAN error items are removed at the next discovery (after the lost-resource period).

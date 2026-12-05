@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.14.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 1.15.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -205,6 +205,7 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$ICMP.LOSS.WARN:"WAN2"}` | 20 | Packet loss (%) over 5 minutes before a Warning, per WAN (`WAN1` to `WAN4`) |
 | `{$ICMP.RESPONSE.TIME.WARN:"WAN2"}` | 0.15 | Average response time in seconds over 5 minutes before a Warning, per WAN; raise it for LTE or satellite |
 | `{$SFOS.VPN.NAME.REGEX}` | `^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$` | Tunnel naming convention: local site, local WAN, peer site, peer WAN |
+| `{$SFOS.VPN.GROUP}` | empty | VPN correlation group, e.g. a Client code; tunnels are only tied to peer firewalls with the same group. Empty = no peer correlation |
 | `{$SFOS.VPN.PEER.WINDOW}` | 3m | A peer WAN counts as reachable if it answered ping within this time |
 | `{$NET.IF.ERRORS.WARN:"Port2"}` / `{$NET.IF.DISCARDS.WARN:"Port2"}` | 2 / 10 | Errors / discarded packets per second, sustained 5 minutes, before a Warning |
 | `{$NET.IF.VPN.MATCHES}` | `^reds[0-9]+$` | Interfaces that are VPN tunnels but report as Ethernet (RED); link state and traffic only |
@@ -455,10 +456,14 @@ Without these macros, a firewall behaves as before: one address, one ping. A WAN
 
 Both are suppressed while the firewall or that WAN is unreachable, or while the Zabbix uplink is down. Set thresholds per WAN with context, for example `{$ICMP.RESPONSE.TIME.WARN:"WAN2"}` = `0.6` for an LTE backup. The response-time history is also a quick answer to "the internet is slow" from a Client.
 
-**VPN peers.** When a tunnel's peer is another firewall monitored in the same Zabbix, its *Tunnel down* alert is suppressed while the peer's WAN address it connects to is unreachable; the peer's own alert is the one you get. This works from tunnel names, with nothing to set per host, using the convention in `{$SFOS.VPN.NAME.REGEX}`: local site, local WAN, peer site, peer WAN. The default matches names like `AA1_BB2`: the letters are a site code and the digit is that site's WAN number, so `AA1_BB2` runs from site AA's WAN1 to site BB's WAN2.
+**VPN peers.** When a tunnel's peer is another firewall in the same **VPN group**, its *Tunnel down* alert is suppressed while the peer's WAN address it connects to is unreachable; the peer's own alert is the one you get.
 
-- Each firewall learns its own site code and WANs from its own tunnel names (*VPN site WAN discovery*); BB's tunnels `BB2_AA1` and `BB1_AA2` make it site BB with WAN1 and WAN2. It then publishes *VPN site BB: WAN2 reachable (for peers)*, which stores a value only while that address answers ping.
-- On AA, tunnel `AA1_BB2` gets two items: *Peer BB WAN2 monitored* (how many firewalls report site BB WAN2) and *Peer BB WAN2 reachable* (whether that address answered within `{$SFOS.VPN.PEER.WINDOW}`, 3 minutes). Its tunnel alert becomes *Tunnel down (gateway Port2 and peer BB WAN2 are up)*.
+**Set a VPN group first.** Set `{$SFOS.VPN.GROUP}` on each firewall to a name shared by the firewalls that build tunnels to each other, for example a Client code such as `ACME`. Use letters, digits, `.`, `_` and `-`; case doesn't matter. A firewall only looks for peers with the same group, so the same site codes can be reused by different Clients without one Client's outage silencing another's tunnel alerts. A firewall with no group takes no part in peer correlation and its tunnels keep their normal alerts. `tools/set_snmpv3_interface.py --set-macros` asks for it, or use **Mass update → Macros** on a Client's host group.
+
+Within a group, peers are matched from tunnel names using the convention in `{$SFOS.VPN.NAME.REGEX}`: local site, local WAN, peer site, peer WAN. The default matches names like `AA1_BB2`: the letters are a site code and the digit is that site's WAN number, so `AA1_BB2` runs from site AA's WAN1 to site BB's WAN2.
+
+- Each firewall learns its own site code and WANs from its own tunnel names (*VPN site WAN discovery*); BB's tunnels `BB2_AA1` and `BB1_AA2` make it site BB with WAN1 and WAN2. It then publishes *VPN group ACME, site BB: WAN2 reachable (for peers)*, tagged with its group and site, which stores a value only while that address answers ping.
+- On AA, tunnel `AA1_BB2` gets two items: *Peer BB WAN2 monitored* (how many firewalls in the same group report site BB WAN2) and *Peer BB WAN2 reachable* (whether that address answered within `{$SFOS.VPN.PEER.WINDOW}`, 3 minutes). Its tunnel alert becomes *Tunnel down (gateway Port2 and peer BB WAN2 are up)*.
 - WAN1 is the host address Zabbix polls; WAN2 to WAN4 are `{$SFOS.WAN2.ADDRESS}` to `{$SFOS.WAN4.ADDRESS}`. Until a peer has that WAN's address turned on, the WAN follows its host address.
 - Tunnels whose names don't follow the convention, and tunnels to peers not monitored in this Zabbix (for example `AA1_CC1` when CC isn't a host here), keep the normal alert.
 - Site codes are compared in upper case. If a firewall's tunnels use more than one local code, the most common one is its site.

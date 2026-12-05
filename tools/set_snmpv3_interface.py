@@ -30,7 +30,8 @@ Safety:
 
 With --set-macros --apply, it first sets each host's macros: it asks for
 {$SNMPV3_SECURITYNAME}, {$SNMPV3_AUTHPASS}, {$SNMPV3_PRIVATEPASS}, {$SFOS.API.KEY} and an
-optional WAN2-WAN4 addresses ({$SFOS.WAN2.ADDRESS} etc.; entering one also sets that WAN's
+an optional VPN group ({$SFOS.VPN.GROUP}, e.g. a Client code), optional WAN2-WAN4
+addresses ({$SFOS.WAN2.ADDRESS} etc.; entering one also sets that WAN's
 {$SFOS.WANn.CHECK} = 1, and entering "-" clears it and sets the check to 0),
 and builds {$SFOS.API.URL} itself as https://<the interface's DNS name or IP>:<port>, using
 whichever address "Connect to" uses and the host's {$SFOS.API.PORT} (or --api-port, 4444).
@@ -56,12 +57,13 @@ import datetime
 import getpass
 import json
 import os
+import re
 import ssl
 import sys
 import urllib.error
 import urllib.request
 
-VERSION = '1.4.0'
+VERSION = '1.5.0'
 DEFAULT_TEMPLATE = 'Sophos XGS Firewall SNMP'
 INTERFACE_TYPE_SNMP = 2
 # Values from ui/include/defines.inc.php; the same in Zabbix 6.0, 7.0 and 8.0.
@@ -77,7 +79,9 @@ HOST_MACROS = [
     ('{$SNMPV3_AUTHPASS}', 'SNMPv3 authentication passphrase', True),
     ('{$SNMPV3_PRIVATEPASS}', 'SNMPv3 privacy passphrase', True),
     ('{$SFOS.API.KEY}', 'Sophos REST API key (Enter = none)', True),
+    ('{$SFOS.VPN.GROUP}', 'VPN group for peer correlation, e.g. a Client code (Enter = none)', False),
 ]
+VPN_GROUP_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}$')
 API_URL = '{$SFOS.API.URL}'   # not asked for: built from the host's SNMP interface address
 EXTRA_WANS = (2, 3, 4)   # WAN1 is always the host interface address
 WAN_MACROS = [m for n in EXTRA_WANS for m in ('{$SFOS.WAN%d.ADDRESS}' % n, '{$SFOS.WAN%d.CHECK}' % n)]
@@ -193,6 +197,12 @@ def set_host_macros(api, host, zver, iface, default_port):
         have = macro in existing
         hint = ' [set; Enter keeps it]' if have else ''
         values[macro] = ask(prompt + hint, secret)
+        if macro == '{$SFOS.VPN.GROUP}' and values[macro]:
+            if VPN_GROUP_RE.match(values[macro]):
+                values[macro] = values[macro].upper()
+            else:
+                print('    Letters, digits, . _ - only (up to 64); VPN group left unchanged.')
+                values[macro] = ''
     url = api_url(iface, existing, default_port) if iface else None
     if url and (existing.get(API_URL) or {}).get('value') != url:
         values[API_URL] = url

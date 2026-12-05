@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.14.1.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.15.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -3075,8 +3075,8 @@ zabbix_export:
         value_type: UNSIGNED
         trends: '0'
         discover: NO_DISCOVER
-        params: item_count(/*/sfos.wan.up[{#VPN.PEER.WAN}]?[tag="sfos.site:{#VPN.PEER.SITE}"])
-        description: How many firewalls in this Zabbix report site {#VPN.PEER.SITE} WAN{#VPN.PEER.WAN} (normally 1). 0 means the peer is not monitored here, and the tunnel alert works without a peer check.
+        params: item_count(/*/sfos.wan.up[{#VPN.PEER.WAN}]?[tag="sfos.vpn.group:{#VPN.GROUP}" and tag="sfos.site:{#VPN.PEER.SITE}"])
+        description: How many firewalls in this Zabbix report site {#VPN.PEER.SITE} WAN{#VPN.PEER.WAN} (normally 1). 0 means the peer is not monitored here, and the tunnel alert works without a peer check. Only firewalls in the same {$SFOS.VPN.GROUP} count.
         tags:
         - tag: component
           value: vpn
@@ -3084,6 +3084,8 @@ zabbix_export:
           value: '{#VPN.NAME}'
         - tag: peer
           value: '{#VPN.PEER.SITE}'
+        - tag: vpn.group
+          value: '{#VPN.GROUP}'
       - uuid: 43d967cdea6c457aa87ac21b15882e24
         name: 'VPN {#VPN.NAME}: Peer {#VPN.PEER.SITE} WAN{#VPN.PEER.WAN} reachable'
         type: CALCULATED
@@ -3093,8 +3095,8 @@ zabbix_export:
         value_type: UNSIGNED
         trends: '0'
         discover: NO_DISCOVER
-        params: count(max_foreach(/*/sfos.wan.up[{#VPN.PEER.WAN}]?[tag="sfos.site:{#VPN.PEER.SITE}"],{$SFOS.VPN.PEER.WINDOW}))
-        description: '1 when the peer''s WAN{#VPN.PEER.WAN} address answered ping within {$SFOS.VPN.PEER.WINDOW}, otherwise 0. While it is 0 (and the peer is monitored), this tunnel''s down alert is suppressed: the peer''s own alert covers it.'
+        params: count(max_foreach(/*/sfos.wan.up[{#VPN.PEER.WAN}]?[tag="sfos.vpn.group:{#VPN.GROUP}" and tag="sfos.site:{#VPN.PEER.SITE}"],{$SFOS.VPN.PEER.WINDOW}))
+        description: '1 when the peer''s WAN{#VPN.PEER.WAN} address answered ping within {$SFOS.VPN.PEER.WINDOW}, otherwise 0. While it is 0 (and the peer is monitored), this tunnel''s down alert is suppressed: the peer''s own alert covers it. Only firewalls in the same {$SFOS.VPN.GROUP} count.'
         valuemap:
           name: Service state
         tags:
@@ -3104,6 +3106,8 @@ zabbix_export:
           value: '{#VPN.NAME}'
         - tag: peer
           value: '{#VPN.PEER.SITE}'
+        - tag: vpn.group
+          value: '{#VPN.GROUP}'
       trigger_prototypes:
       - uuid: 05ea29ea3cb74ffe9ea0e8fec698dd4b
         expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=1 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and max(/Sophos XGS Firewall SNMP/sfos.vpn.parent.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=1'
@@ -3184,6 +3188,10 @@ zabbix_export:
               if (!m || m.length < 5) { return null; }
               return {localSite: m[1].toUpperCase(), localWan: String(+m[2]), peerSite: m[3].toUpperCase(), peerWan: String(+m[4])};
           }
+          // VPN peers are only looked up among firewalls with the same {$SFOS.VPN.GROUP} (e.g. a Client code).
+          // Empty or invalid group: no peer correlation, so tunnels keep their normal alerts.
+          var GROUP = String('{$SFOS.VPN.GROUP}').replace(/^\s+|\s+$/g, '').toUpperCase();
+          if (!/^[A-Z0-9][A-Z0-9_.\-]{0,63}$/.test(GROUP)) { GROUP = ''; }
           var raw = JSON.parse(value);
           var rows = Array.isArray(raw) ? raw : (raw.data || []);
           for (var i = 0; i < rows.length; i++) {
@@ -3192,7 +3200,8 @@ zabbix_export:
               rows[i]['{#VPN.PARENT}'] = m ? m[1] : 'UNMAPPED';
               var p = parseName(rows[i]['{#VPN.NAME}']);
               rows[i]['{#VPN.LOCAL.SITE}'] = p ? p.localSite : '';
-              rows[i]['{#VPN.PEER.SITE}'] = p ? p.peerSite : '';
+              rows[i]['{#VPN.GROUP}'] = GROUP;
+              rows[i]['{#VPN.PEER.SITE}'] = (p && GROUP) ? p.peerSite : '';
               rows[i]['{#VPN.PEER.WAN}'] = p ? p.peerWan : '';
           }
           return JSON.stringify(rows);
@@ -3755,10 +3764,10 @@ zabbix_export:
       lifetime_type: DELETE_AFTER
       lifetime: 1d
       enabled_lifetime_type: DISABLE_NEVER
-      description: 'Learns this firewall''s site code and WAN numbers from its own tunnel names (e.g. BB2_AA1 = site BB, WAN2) and creates a "WAN n reachable" item per WAN (WAN1-WAN4), tagged with the site, for VPN peers to check. Nothing to set up: it follows {$SFOS.VPN.NAME.REGEX}.'
+      description: Learns this firewall's site code and WAN numbers from its own tunnel names (e.g. BB2_AA1 = site BB, WAN2) and creates a "WAN n reachable" item per WAN (WAN1-WAN4), tagged with the site, for VPN peers to check. Runs only where {$SFOS.VPN.GROUP} is set; peers match on the same group and site. Follows {$SFOS.VPN.NAME.REGEX}.
       item_prototypes:
       - uuid: b0570ec714644d1f89782939a699c17d
-        name: 'VPN site {#SITE}: WAN{#WAN} reachable (for peers)'
+        name: 'VPN group {#GROUP}, site {#SITE}: WAN{#WAN} reachable (for peers)'
         type: CALCULATED
         key: sfos.wan.up[{#WAN}]
         delay: 1m
@@ -3776,6 +3785,8 @@ zabbix_export:
         tags:
         - tag: component
           value: vpn
+        - tag: sfos.vpn.group
+          value: '{#GROUP}'
         - tag: sfos.site
           value: '{#SITE}'
         - tag: sfos.wan
@@ -3797,6 +3808,10 @@ zabbix_export:
               if (!m || m.length < 5) { return null; }
               return {localSite: m[1].toUpperCase(), localWan: String(+m[2]), peerSite: m[3].toUpperCase(), peerWan: String(+m[4])};
           }
+          // VPN peers are only looked up among firewalls with the same {$SFOS.VPN.GROUP} (e.g. a Client code).
+          // Empty or invalid group: no peer correlation, so tunnels keep their normal alerts.
+          var GROUP = String('{$SFOS.VPN.GROUP}').replace(/^\s+|\s+$/g, '').toUpperCase();
+          if (!/^[A-Z0-9][A-Z0-9_.\-]{0,63}$/.test(GROUP)) { GROUP = ''; }
           var raw = JSON.parse(value);
           var rows = Array.isArray(raw) ? raw : (raw.data || []);
           var sites = {}, wans = {}, best = '', bestN = 0;
@@ -3812,9 +3827,9 @@ zabbix_export:
           }
           var out = [];
           for (var w in wans) {
-              out.push({'{#SITE}': best, '{#WAN}': w});
+              out.push({'{#GROUP}': GROUP, '{#SITE}': best, '{#WAN}': w});
           }
-          return JSON.stringify(out);
+          return JSON.stringify(GROUP ? out : []);
     macros:
     - macro: '{$CPU.UTIL.CRIT}'
       value: '90'
@@ -3947,6 +3962,9 @@ zabbix_export:
       description: Set to 0 with context, e.g. {$SFOS.VPN.CONTROL:"Branch_A"}=0, to silence one tunnel.
     - macro: '{$SFOS.VPN.DOWN.TIME}'
       value: 3m
+    - macro: '{$SFOS.VPN.GROUP}'
+      value: ''
+      description: VPN correlation group, e.g. a Client code (letters, digits, . _ -; compared in upper case). Tunnel alerts are only tied to peer firewalls with the same group. Empty = no peer correlation for this firewall.
     - macro: '{$SFOS.VPN.NAME.NOT_MATCHES}'
       value: ^$
       description: Regex of connection names to skip.
