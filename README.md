@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 2.0.0 for Zabbix 7.0 and 8.0; 1.15.2 (frozen) for Zabbix 6.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 2.0.1 for Zabbix 7.0 and 8.0; 1.15.2 (frozen) for Zabbix 6.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -211,7 +211,8 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$SFOS.VPN.NAME.REGEX}` | `^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$` | Tunnel naming convention: local site, local WAN, peer site, peer WAN |
 | `{$SFOS.VPN.GROUP}` | empty | VPN correlation group, e.g. a Client code; tunnels are only tied to peer firewalls with the same group. Empty = no peer correlation |
 | `{$SFOS.VPN.PEER.WINDOW}` | 3m | A peer WAN counts as reachable if it answered ping within this time |
-| `{$NET.IF.ERRORS.WARN:"Port2"}` / `{$NET.IF.DISCARDS.WARN:"Port2"}` | 2 / 10 | Errors / discarded packets per second, sustained 5 minutes, before a Warning |
+| `{$NET.IF.ERRORS.WARN:"Port2"}` / `{$NET.IF.DISCARDS.WARN:"Port2"}` | 2 / 10 | Errors / **outbound** discarded packets per second, sustained 5 minutes, before a Warning. Outbound discards mean a full send queue (congestion) |
+| `{$NET.IF.IN.DISCARDS.WARN:"Port2"}` | 0 | Inbound discards per second before a Warning; 0 = never. Inbound discards are normal on Sophos: Linux counts traffic the firewall doesn't handle (LLDP, spanning tree, IPv6 when it's off, VLAN tags not configured on the port) as discards. They're still collected and graphed |
 | `{$NET.IF.VPN.MATCHES}` | `^reds[0-9]+$` | Interfaces that are VPN tunnels but report as Ethernet (RED); link state and traffic only |
 | `{$SFOS.SERVICE.EXPECTED:"ips"}` | 0 | 1 = alert when that service isn't running. Contexts: dns, ha, ips, sslvpn, ipsec, database, network, av, webserver, ntp, logging, ssh |
 | `{$SFOS.SIG.IPS.MAXAGE}` / `{$SFOS.SIG.IPS.CHECK}` | 7d / 1 | Alert if the IPS signature version hasn't changed for this long while the IPS service runs; 0 turns it off |

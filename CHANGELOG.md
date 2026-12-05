@@ -2,6 +2,10 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 2.0.1 — 2026-12-05
+
+- *High discard rate* is now *High outbound discard rate*: it alerts on outbound discards only (a full send queue, meaning congestion), still over `{$NET.IF.DISCARDS.WARN}` (10/s) for 5 minutes. Inbound discards are normal on Sophos, because Linux counts traffic the firewall doesn't handle (LLDP, spanning tree, unused IPv6, unconfigured VLAN tags) as discards. They're still collected, and alert only where the new `{$NET.IF.IN.DISCARDS.WARN}` is set above 0 (default 0). Open alerts caused by inbound discards close after the import.
+
 ## 2.0.0 — 2026-12-05
 
 Zabbix 7.0 and 8.0 only. Zabbix 6.0 stays on 1.15.2.

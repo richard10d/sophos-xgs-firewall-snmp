@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 2.0.0.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 2.0.1.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -2638,13 +2638,13 @@ zabbix_export:
         - tag: interface
           value: '{#IFLABEL}'
       - uuid: 5a929be5a3bc48e7a907def248e21dbf
-        expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1 and (min(/Sophos XGS Firewall SNMP/net.if.in.discards[{#IFNAME}],5m)>{$NET.IF.DISCARDS.WARN:"{#IFNAME}"} or min(/Sophos XGS Firewall SNMP/net.if.out.discards[{#IFNAME}],5m)>{$NET.IF.DISCARDS.WARN:"{#IFNAME}"})
+        expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])=1 and (min(/Sophos XGS Firewall SNMP/net.if.out.discards[{#IFNAME}],5m)>{$NET.IF.DISCARDS.WARN:"{#IFNAME}"} or ({$NET.IF.IN.DISCARDS.WARN:"{#IFNAME}"}>0 and min(/Sophos XGS Firewall SNMP/net.if.in.discards[{#IFNAME}],5m)>{$NET.IF.IN.DISCARDS.WARN:"{#IFNAME}"}))
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])<>1 or (max(/Sophos XGS Firewall SNMP/net.if.in.discards[{#IFNAME}],5m)<{$NET.IF.DISCARDS.WARN:"{#IFNAME}"}*0.8 and max(/Sophos XGS Firewall SNMP/net.if.out.discards[{#IFNAME}],5m)<{$NET.IF.DISCARDS.WARN:"{#IFNAME}"}*0.8)
-        name: 'Interface {#IFLABEL}: High discard rate (over {$NET.IF.DISCARDS.WARN:"{#IFNAME}"}/s for 5m)'
-        opdata: 'In: {ITEM.LASTVALUE2}, out: {ITEM.LASTVALUE3}'
+        recovery_expression: last(/Sophos XGS Firewall SNMP/net.if.status[{#IFNAME}])<>1 or (max(/Sophos XGS Firewall SNMP/net.if.out.discards[{#IFNAME}],5m)<{$NET.IF.DISCARDS.WARN:"{#IFNAME}"}*0.8 and ({$NET.IF.IN.DISCARDS.WARN:"{#IFNAME}"}=0 or max(/Sophos XGS Firewall SNMP/net.if.in.discards[{#IFNAME}],5m)<{$NET.IF.IN.DISCARDS.WARN:"{#IFNAME}"}*0.8))
+        name: 'Interface {#IFLABEL}: High outbound discard rate (over {$NET.IF.DISCARDS.WARN:"{#IFNAME}"}/s for 5m)'
+        opdata: 'Out: {ITEM.LASTVALUE2}, in: {ITEM.LASTVALUE3}'
         priority: WARNING
-        description: Packets dropped by the interface (not errors) above {$NET.IF.DISCARDS.WARN:"{#IFNAME}"}/s for 5m, usually a congested link or full buffers. Raise the threshold with context for a port that drops unwanted traffic as a matter of course.
+        description: 'The firewall dropped outbound packets on this port above {$NET.IF.DISCARDS.WARN:"{#IFNAME}"}/s for 5 minutes: the send queue was full, which usually means a saturated link. Inbound discards are normal on Sophos (Linux counts traffic it does not handle, such as LLDP, spanning tree, unused IPv6 or VLAN tags, as discards) and only alert where {$NET.IF.IN.DISCARDS.WARN:"{#IFNAME}"} is set above 0.'
         manual_close: 'YES'
         dependencies:
         - name: No SNMP data collection
@@ -4340,7 +4340,7 @@ zabbix_export:
       description: Set to 0 with context, e.g. {$NET.IF.CONTROL:"Port7"}=0, to silence link alerts for one interface.
     - macro: '{$NET.IF.DISCARDS.WARN}'
       value: '10'
-      description: Discarded packets per second threshold.
+      description: Outbound discarded packets per second, sustained for 5 minutes, before a Warning. Outbound discards mean a full send queue (congestion).
     - macro: '{$NET.IF.DOWN.TIME}'
       value: 2m
       description: How long a port that had link must be down before alerting.
@@ -4358,6 +4358,9 @@ zabbix_export:
     - macro: '{$NET.IF.IFOPERSTATUS.NOT_MATCHES}'
       value: ^6$
       description: Ignore notPresent(6).
+    - macro: '{$NET.IF.IN.DISCARDS.WARN}'
+      value: '0'
+      description: Inbound discarded packets per second before a Warning; 0 = never alert on inbound discards (the default, since Sophos counts unhandled traffic such as LLDP or unused IPv6 as inbound discards). Set per port with context.
     - macro: '{$NET.IF.LINK.SEEN.WINDOW}'
       value: 30d
       description: '"Link down" alerts only for interfaces that had link within this window, so ports that were never connected (for example empty bridge members) stay quiet.'
