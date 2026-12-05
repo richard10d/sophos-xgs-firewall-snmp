@@ -11,7 +11,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 1.15.2.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 2.0.0.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -35,6 +35,114 @@ zabbix_export:
     groups:
     - name: Templates/Network devices
     items:
+    - uuid: ed31a05ec06b4c19acb26252e7c6a364
+      name: 'Raw: device information'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.1]
+      key: sfos.walk.info
+      delay: 1h
+      history: '0'
+      value_type: TEXT
+      description: 'SFOS-FIREWALL-MIB device information: name, model, firmware, serial, signature versions. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: b49ba77b6ffb406ab0cd4b21fac28efc
+      name: 'Raw: HA information'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.4]
+      key: sfos.walk.ha
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      description: 'SFOS-FIREWALL-MIB HA information: mode, this node''s and the peer''s state, peer serial, HA mode. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 5d3e2ec312624ff787db4e80d44f905a
+      name: 'Raw: service status'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.3]
+      key: sfos.walk.services
+      delay: 5m
+      history: '0'
+      value_type: TEXT
+      description: 'SFOS-FIREWALL-MIB service status table: one walk for every service. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: afbe1ab95e504771ab65bba499cdb93d
+      name: 'Raw: interface status'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.2.2.1.7]
+      key: net.if.walk.status
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      description: IF-MIB ifOperStatus and ifAdminStatus for every interface. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 87939666cd694db0a223dc66bdd79cee
+      name: 'Raw: interface counters'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.19]
+      key: net.if.walk.counters
+      delay: 3m
+      history: '0'
+      value_type: TEXT
+      description: IF-MIB 64-bit traffic counters, errors and discards for every interface. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 8ea146001b4e4d52aff3d6883d5c692a
+      name: 'Raw: interface speed'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.15]
+      key: net.if.walk.speed
+      delay: 5m
+      history: '0'
+      value_type: TEXT
+      description: IF-MIB ifHighSpeed for every interface. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: e8df9ad0fc3b4921b73ddac0e3f9d747
+      name: 'Raw: IPsec tunnel status'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.6.1.1.1.1.9,1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10]
+      key: sfos.vpn.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      description: SFOS-FIREWALL-MIB IPsec connection status and activation for every tunnel. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.
+      tags:
+      - tag: component
+        value: raw
+    - uuid: 19aae3fdab9442549eb14bd7e22aedd8
+      name: 'Raw: hardware sensors'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.9]
+      key: sfos.hw.walk
+      delay: 1m
+      history: '0'
+      value_type: TEXT
+      description: 'SFOS-FIREWALL-MIB hardware health (SFOS v22+): temperatures, fans, power supplies, PoE. Unsupported on firmware or models without it; that raises no alert. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.'
+      tags:
+      - tag: component
+        value: raw
+    - uuid: eb827151e8d848ae84686720753d8d7d
+      name: 'Raw: licenses'
+      type: SNMP_AGENT
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.5]
+      key: sfos.license.walk
+      delay: 1h
+      history: '0'
+      value_type: TEXT
+      description: SFOS-FIREWALL-MIB license status and expiry for every subscription. Raw SNMP walk; not stored. The items that use it are split out by "SNMP walk value" preprocessing.
+      tags:
+      - tag: component
+        value: raw
     - uuid: 9361952b1f814cc2ade9527d669d47e2
       name: 'ICMP ping: WAN1 (host address)'
       type: SIMPLE
@@ -184,7 +292,7 @@ zabbix_export:
     - uuid: 2d55d97c57c2498eb00256d1a3b72884
       name: System uptime
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.2.1.25.1.1.0
+      snmp_oid: get[1.3.6.1.2.1.25.1.1.0]
       key: system.hw.uptime
       delay: 5m
       history: 7d
@@ -215,13 +323,19 @@ zabbix_export:
     - uuid: 9e3aae89d4134de1b9ed6b3446a51c4f
       name: CPU utilization
       type: SNMP_AGENT
-      snmp_oid: discovery[{#CPU.UTIL},1.3.6.1.2.1.25.3.3.1.2]
+      snmp_oid: walk[1.3.6.1.2.1.25.3.3.1.2]
       key: system.cpu.util
       history: 7d
       value_type: FLOAT
       units: '%'
       description: Average of HOST-RESOURCES-MIB hrProcessorLoad across all cores.
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#CPU.UTIL}'
+        - 1.3.6.1.2.1.25.3.3.1.2
+        - '0'
+        error_handler: ORIGINAL_ERROR
       - type: JSONPATH
         parameters:
         - $..['{#CPU.UTIL}'].avg()
@@ -243,69 +357,93 @@ zabbix_export:
           value: performance
     - uuid: 0b3b72ca99e64d289dca58289b411628
       name: Device name
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.1.0
+      type: DEPENDENT
       key: sfos.device.name
-      delay: 1h
+      delay: '0'
       history: 7d
       value_type: CHAR
       trends: '0'
       inventory_link: NAME
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.1.1.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.info
       tags:
       - tag: component
         value: inventory
     - uuid: 7ab1f24269ee4a5687fed8f08effa89e
       name: Device model
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.2.0
+      type: DEPENDENT
       key: sfos.device.model
-      delay: 1h
+      delay: '0'
       history: 7d
       value_type: CHAR
       trends: '0'
       inventory_link: MODEL
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.1.2.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.info
       tags:
       - tag: component
         value: inventory
     - uuid: f5e7839150214c18bef2fc95d4a3a845
       name: Serial number (appliance key)
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.4.0
+      type: DEPENDENT
       key: sfos.device.serial
-      delay: 1h
+      delay: '0'
       history: 7d
       value_type: CHAR
       trends: '0'
       inventory_link: SERIALNO_A
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.1.4.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.info
       tags:
       - tag: component
         value: inventory
     - uuid: fe780a340b91460fb0c6d614ac1e24c7
       name: Firmware version
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.3.0
+      type: DEPENDENT
       key: sfos.device.firmware
-      delay: 1h
+      delay: '0'
       history: 7d
       value_type: CHAR
       trends: '0'
       inventory_link: OS
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.1.3.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.info
       tags:
       - tag: component
         value: inventory
@@ -321,7 +459,7 @@ zabbix_export:
     - uuid: ad9a35646dca4efbb3a868fa46ad3d2f
       name: System contact
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.2.1.1.4.0
+      snmp_oid: get[1.3.6.1.2.1.1.4.0]
       key: system.contact[sysContact.0]
       delay: 1h
       history: 7d
@@ -339,7 +477,7 @@ zabbix_export:
     - uuid: c973ff9e8174446784b456068f81e639
       name: System location
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.2.1.1.6.0
+      snmp_oid: get[1.3.6.1.2.1.1.6.0]
       key: system.location[sysLocation.0]
       delay: 1h
       history: 7d
@@ -357,7 +495,7 @@ zabbix_export:
     - uuid: 6c2cac78bfb94e27ad5a250cb13227e8
       name: System description
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.2.1.1.1.0
+      snmp_oid: get[1.3.6.1.2.1.1.1.0]
       key: system.descr[sysDescr.0]
       delay: 1h
       history: 7d
@@ -374,35 +512,47 @@ zabbix_export:
         value: inventory
     - uuid: b52774c59e454c6dbd41eead34935dc6
       name: IPS signature version
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.6.0
+      type: DEPENDENT
       key: sfos.sig.ips
-      delay: 1h
+      delay: '0'
       history: 30d
       value_type: CHAR
       trends: '0'
       description: SFOS-FIREWALL-MIB sfosIPSVersion. Alerts if it has not changed for {$SFOS.SIG.IPS.MAXAGE} while the IPS service runs.
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.1.6.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.info
       tags:
       - tag: component
         value: security
     - uuid: d3a292e3b6974e02b05cd4ea61661cee
       name: Web filter signature version
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.1.5.0
+      type: DEPENDENT
       key: sfos.sig.webcat
-      delay: 1h
+      delay: '0'
       history: 30d
       value_type: CHAR
       trends: '0'
       description: SFOS-FIREWALL-MIB sfosWebcatVersion. Some firmware (for example SFOS 23.0 on an XGS 126) reports "Not Available" here even with Web Protection; that value never alerts. Alerts only where {$SFOS.SIG.WEBCAT.CHECK} is 1.
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.1.5.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.info
       tags:
       - tag: component
         value: security
@@ -422,7 +572,7 @@ zabbix_export:
     - uuid: 9ccc8e6149cf4d2d843d6cac390e0281
       name: Memory utilization
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.5.2.0
+      snmp_oid: get[1.3.6.1.4.1.2604.5.1.2.5.2.0]
       key: sfos.memory.pused
       history: 7d
       value_type: UNSIGNED
@@ -445,7 +595,7 @@ zabbix_export:
     - uuid: fe7cfb85df074211876e2a86dc61a4fc
       name: Swap utilization
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.5.4.0
+      snmp_oid: get[1.3.6.1.4.1.2604.5.1.2.5.4.0]
       key: sfos.swap.pused
       delay: 5m
       history: 7d
@@ -469,7 +619,7 @@ zabbix_export:
     - uuid: 3286844262024a708ccc09e4cc38fdf5
       name: Disk utilization
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.4.2.0
+      snmp_oid: get[1.3.6.1.4.1.2604.5.1.2.4.2.0]
       key: sfos.disk.pused
       delay: 5m
       history: 7d
@@ -493,7 +643,7 @@ zabbix_export:
     - uuid: a0cd721f428e467a8585e34c82cddd41
       name: Live users
       type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.2.6.0
+      snmp_oid: get[1.3.6.1.4.1.2604.5.1.2.6.0]
       key: sfos.users.live
       delay: 5m
       history: 7d
@@ -503,102 +653,141 @@ zabbix_export:
         value: users
     - uuid: 7a0eecd4f7f5401a9b11c41d0d20f739
       name: HA mode
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.1.0
+      type: DEPENDENT
       key: sfos.ha.mode
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS HA mode
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.4.1.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.ha
       tags:
       - tag: component
         value: ha
     - uuid: bdc3e78654544d7aa4739d072c15726f
       name: HA state (this node)
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.4.0
+      type: DEPENDENT
       key: sfos.ha.state
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS HA state
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.4.4.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.ha
       tags:
       - tag: component
         value: ha
     - uuid: a8d3be4bcf2d40679311e3df046a17e8
       name: HA state (peer)
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.5.0
+      type: DEPENDENT
       key: sfos.ha.peer.state
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS HA state
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.4.5.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.ha
       tags:
       - tag: component
         value: ha
     - uuid: 26535e89696549f09635b0fbf70c5a73
       name: HA peer serial number (appliance key)
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.3.0
+      type: DEPENDENT
       key: sfos.ha.peer.serial
-      delay: 1h
+      delay: '0'
       history: 7d
       value_type: CHAR
       trends: '0'
       description: SFOS-FIREWALL-MIB sfosDevicePeerAppKey. Empty or N/A without HA.
       inventory_link: SERIALNO_B
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.4.3.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.ha
       tags:
       - tag: component
         value: ha
     - uuid: 22accfba344947ab8ea74d575376c860
       name: HA configuration mode
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.4.6.0
+      type: DEPENDENT
       key: sfos.ha.config.mode
-      delay: 1h
+      delay: '0'
       history: 7d
       value_type: CHAR
       trends: '0'
       description: SFOS-FIREWALL-MIB sfosDeviceHAConfigMode (active-passive or active-active).
       preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.4.6.0
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: DISCARD_UNCHANGED_HEARTBEAT
         parameters:
         - 1d
+      master_item:
+        key: sfos.walk.ha
       tags:
       - tag: component
         value: ha
     - uuid: 7bfafe960b9940178bf1dec09b5a7563
       name: Service DNS status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.8.0
+      type: DEPENDENT
       key: sfos.service[dns]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.8.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -630,15 +819,22 @@ zabbix_export:
           value: service
     - uuid: f666c7c05d544c54bdcf7c42e483a633
       name: Service HA status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.9.0
+      type: DEPENDENT
       key: sfos.service[ha]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.9.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -670,15 +866,22 @@ zabbix_export:
           value: service
     - uuid: e12d16e74736494081f198f543433b5f
       name: Service IPS status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.10.0
+      type: DEPENDENT
       key: sfos.service[ips]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.10.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -710,15 +913,22 @@ zabbix_export:
           value: service
     - uuid: 46154da7477a4d41bc65e36c131e6d12
       name: Service SSL VPN status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.14.0
+      type: DEPENDENT
       key: sfos.service[sslvpn]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.14.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -750,15 +960,22 @@ zabbix_export:
           value: service
     - uuid: 68beaa4ffab14bd58a5804034141e737
       name: Service IPsec VPN status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.15.0
+      type: DEPENDENT
       key: sfos.service[ipsec]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.15.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -790,15 +1007,22 @@ zabbix_export:
           value: service
     - uuid: 9d1cfde04f6148f997510b357ce5e517
       name: Service Database status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.16.0
+      type: DEPENDENT
       key: sfos.service[database]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.16.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -830,15 +1054,22 @@ zabbix_export:
           value: service
     - uuid: dd9f05d259a84110a1ea5ce0891fa8e6
       name: Service Network status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.17.0
+      type: DEPENDENT
       key: sfos.service[network]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.17.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -870,15 +1101,22 @@ zabbix_export:
           value: service
     - uuid: e51215ea859448c2941c8ae55cd96b1b
       name: Service Antivirus status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.6.0
+      type: DEPENDENT
       key: sfos.service[av]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.6.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -910,15 +1148,22 @@ zabbix_export:
           value: service
     - uuid: fde44bec63ed4c8d85a72d2509369548
       name: Service Web server status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.11.0
+      type: DEPENDENT
       key: sfos.service[webserver]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.11.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -950,15 +1195,22 @@ zabbix_export:
           value: service
     - uuid: 6709fae338804a4dbb16d3adccba9e7b
       name: Service NTP status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.12.0
+      type: DEPENDENT
       key: sfos.service[ntp]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.12.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -990,15 +1242,22 @@ zabbix_export:
           value: service
     - uuid: 0d835049fccf44098fa335a57062836b
       name: Service Logging status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.18.0
+      type: DEPENDENT
       key: sfos.service[logging]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.18.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -1030,15 +1289,22 @@ zabbix_export:
           value: service
     - uuid: f9afa1d17c654078b0715c7e0e38b40f
       name: Service SSH status
-      type: SNMP_AGENT
-      snmp_oid: 1.3.6.1.4.1.2604.5.1.3.20.0
+      type: DEPENDENT
       key: sfos.service[ssh]
-      delay: 5m
+      delay: '0'
       history: 7d
       value_type: UNSIGNED
       trends: '0'
       valuemap:
         name: SFOS service status
+      preprocessing:
+      - type: SNMP_WALK_VALUE
+        parameters:
+        - 1.3.6.1.4.1.2604.5.1.3.20.0
+        - '0'
+        error_handler: ORIGINAL_ERROR
+      master_item:
+        key: sfos.walk.services
       tags:
       - tag: component
         value: services
@@ -1229,7 +1495,7 @@ zabbix_export:
     - uuid: f13a1b5d2d0849ac8eea44a27af765d1
       name: Network interfaces discovery
       type: SNMP_AGENT
-      snmp_oid: discovery[{#IFOPERSTATUS},1.3.6.1.2.1.2.2.1.8,{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFDESCR},1.3.6.1.2.1.2.2.1.2,{#IFTYPE},1.3.6.1.2.1.2.2.1.3]
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.3]
       key: net.if.discovery
       delay: 1h
       filter:
@@ -1256,15 +1522,23 @@ zabbix_export:
       item_prototypes:
       - uuid: 0146e59f4ee2426094a99b7213f82909
         name: 'Interface {#IFLABEL}: Operational status'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.status[{#IFNAME}]
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         trends: '0'
         description: IF-MIB ifOperStatus. Keyed by interface name so history survives ifIndex renumbering.
         valuemap:
           name: IF-MIB::ifOperStatus
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.status
         tags:
         - tag: component
           value: network
@@ -1294,18 +1568,25 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: 88a16ed4737b45de98998e4c3cbac1f0
         name: 'Interface {#IFLABEL}: Admin status'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.adminstatus[{#IFNAME}]
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         trends: '0'
         valuemap:
           name: IF-MIB::ifAdminStatus
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: DISCARD_UNCHANGED_HEARTBEAT
           parameters:
           - 1h
+        master_item:
+          key: net.if.walk.status
         tags:
         - tag: component
           value: network
@@ -1330,14 +1611,18 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: 6ba74d6e3cbe49c69d4414d2adc6d99d
         name: 'Interface {#IFLABEL}: Bits received'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.in[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         units: bps
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
@@ -1346,6 +1631,8 @@ zabbix_export:
           parameters:
           - '8'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: network
@@ -1353,14 +1640,18 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: 73003b0c85a34d98ab85da818d8d489a
         name: 'Interface {#IFLABEL}: Bits sent'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.out[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         units: bps
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
@@ -1369,6 +1660,8 @@ zabbix_export:
           parameters:
           - '8'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: network
@@ -1376,17 +1669,23 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: 6822d789f3144089bf15bcc51d1b668b
         name: 'Interface {#IFLABEL}: Inbound packets with errors'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.in.errors[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: FLOAT
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: network
@@ -1394,17 +1693,23 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: 702204a60a104aef92cf559b8b312f95
         name: 'Interface {#IFLABEL}: Outbound packets with errors'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.out.errors[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: FLOAT
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: network
@@ -1412,18 +1717,24 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: dda5a0439f464bbe86161dae03952541
         name: 'Interface {#IFLABEL}: Inbound packets discarded'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.in.discards[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: FLOAT
         description: 'IF-MIB ifInDiscards per second: packets dropped without an error, usually full buffers or congestion.'
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: network
@@ -1431,18 +1742,24 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: d78e2337168c4f5a89f37d348b7cc9af
         name: 'Interface {#IFLABEL}: Outbound packets discarded'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.out.discards[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: FLOAT
         description: 'IF-MIB ifOutDiscards per second: packets dropped without an error, usually full buffers or congestion.'
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: network
@@ -1450,15 +1767,19 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: 20a66ee82ac746498b66e6e47632ebc6
         name: 'Interface {#IFLABEL}: Speed'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.speed[{#IFNAME}]
-        delay: 5m
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         trends: '0'
         units: bps
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: MULTIPLIER
           parameters:
           - '1000000'
@@ -1466,6 +1787,8 @@ zabbix_export:
         - type: DISCARD_UNCHANGED_HEARTBEAT
           parameters:
           - 1h
+        master_item:
+          key: net.if.walk.speed
         tags:
         - tag: component
           value: network
@@ -2396,6 +2719,27 @@ zabbix_export:
             key: net.if.out[{#IFNAME}]
         discover: NO_DISCOVER
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFOPERSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.8
+        - '0'
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '1'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '1'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '1'
+        - '{#IFTYPE}'
+        - 1.3.6.1.2.1.2.2.1.3
+        - '0'
+        error_handler: ORIGINAL_ERROR
       - type: JAVASCRIPT
         parameters:
         - |
@@ -2609,7 +2953,7 @@ zabbix_export:
     - uuid: 0a2cf566fece47479ca2be4e4443c953
       name: Interface zones discovery (REST API)
       type: SNMP_AGENT
-      snmp_oid: discovery[{#IFADMINSTATUS},1.3.6.1.2.1.2.2.1.7,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18,{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFDESCR},1.3.6.1.2.1.2.2.1.2]
+      snmp_oid: walk[1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.2.2.1.2]
       key: sfos.zone.discovery
       delay: 1h
       filter:
@@ -2680,6 +3024,21 @@ zabbix_export:
           - tag: interface
             value: '{#IFLABEL}'
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFADMINSTATUS}'
+        - 1.3.6.1.2.1.2.2.1.7
+        - '0'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '1'
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '1'
+        - '{#IFDESCR}'
+        - 1.3.6.1.2.1.2.2.1.2
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: JAVASCRIPT
         parameters:
         - |
@@ -2791,7 +3150,7 @@ zabbix_export:
     - uuid: 96475d0e23424228a124116e2b832a1c
       name: Tunnel interfaces (xfrm) traffic discovery
       type: SNMP_AGENT
-      snmp_oid: discovery[{#IFNAME},1.3.6.1.2.1.31.1.1.1.1,{#IFALIAS},1.3.6.1.2.1.31.1.1.1.18]
+      snmp_oid: walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.18]
       key: net.if.xfrm.discovery
       delay: 1h
       filter:
@@ -2807,14 +3166,18 @@ zabbix_export:
       item_prototypes:
       - uuid: 08866ef5fa0b4a1aa20db963731e439c
         name: 'Tunnel {#IFLABEL}: Bits received'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.xfrm.in[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         units: bps
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
@@ -2823,6 +3186,8 @@ zabbix_export:
           parameters:
           - '8'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: vpn
@@ -2830,14 +3195,18 @@ zabbix_export:
           value: '{#IFLABEL}'
       - uuid: c7a78b365b524199801c08cd07cdea28
         name: 'Tunnel {#IFLABEL}: Bits sent'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+        type: DEPENDENT
         key: net.if.xfrm.out[{#IFNAME}]
-        delay: 3m
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         units: bps
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: CHANGE_PER_SECOND
           parameters:
           - ''
@@ -2846,6 +3215,8 @@ zabbix_export:
           parameters:
           - '8'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: net.if.walk.counters
         tags:
         - tag: component
           value: vpn
@@ -2867,6 +3238,15 @@ zabbix_export:
             host: Sophos XGS Firewall SNMP
             key: net.if.xfrm.out[{#IFNAME}]
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#IFNAME}'
+        - 1.3.6.1.2.1.31.1.1.1.1
+        - '1'
+        - '{#IFALIAS}'
+        - 1.3.6.1.2.1.31.1.1.1.18
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: JAVASCRIPT
         parameters:
         - |
@@ -2978,7 +3358,7 @@ zabbix_export:
     - uuid: d8ca4bfe510c4cb39c21d9ceb327a236
       name: IPsec VPN connections discovery
       type: SNMP_AGENT
-      snmp_oid: discovery[{#VPN.NAME},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.2,{#VPN.MODE},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.5,{#VPN.TYPE},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.6,{#VPN.LOCALGW},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.7,{#VPN.ACTIVATED},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10]
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.6.1.1.1.1.2,1.3.6.1.4.1.2604.5.1.6.1.1.1.1.5,1.3.6.1.4.1.2604.5.1.6.1.1.1.1.6,1.3.6.1.4.1.2604.5.1.6.1.1.1.1.7,1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10]
       key: sfos.vpn.discovery
       delay: 30m
       filter:
@@ -3001,15 +3381,23 @@ zabbix_export:
       item_prototypes:
       - uuid: faaabb57d8524da3a114cc7ee6f117ce
         name: 'VPN {#VPN.NAME}: Connection status'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.9.{#SNMPINDEX}
+        type: DEPENDENT
         key: sfos.vpn.status["{#VPN.NAME}"]
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         trends: '0'
         description: 'sfosIPSecVpnConnStatus. Local gateway: {#VPN.LOCALGW}. Type: {#VPN.TYPE}.'
         valuemap:
           name: SFOS VPN connection status
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.9.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.vpn.walk
         tags:
         - tag: component
           value: vpn
@@ -3031,19 +3419,25 @@ zabbix_export:
             value: '{#VPN.NAME}'
       - uuid: 58a79b67ec01482ab6c9499e5490abd9
         name: 'VPN {#VPN.NAME}: Activation status'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10.{#SNMPINDEX}
+        type: DEPENDENT
         key: sfos.vpn.activated["{#VPN.NAME}"]
-        delay: 5m
+        delay: '0'
         history: 7d
         value_type: UNSIGNED
         trends: '0'
         valuemap:
           name: SFOS VPN activation status
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10.{#SNMPINDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: DISCARD_UNCHANGED_HEARTBEAT
           parameters:
           - 1h
+        master_item:
+          key: sfos.vpn.walk
         tags:
         - tag: component
           value: vpn
@@ -3172,6 +3566,24 @@ zabbix_export:
         - tag: peer
           value: '{#VPN.PEER.SITE}'
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#VPN.NAME}'
+        - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.2
+        - '1'
+        - '{#VPN.MODE}'
+        - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.5
+        - '0'
+        - '{#VPN.TYPE}'
+        - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.6
+        - '0'
+        - '{#VPN.LOCALGW}'
+        - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.7
+        - '1'
+        - '{#VPN.ACTIVATED}'
+        - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.10
+        - '0'
+        error_handler: ORIGINAL_ERROR
       - type: JAVASCRIPT
         parameters:
         - |
@@ -3234,7 +3646,7 @@ zabbix_export:
     - uuid: 22d253a1499d43fcb1a96811696b7d17
       name: Hardware sensors discovery (SFOS v22+)
       type: SNMP_AGENT
-      snmp_oid: discovery[{#HW.VALUE},1.3.6.1.4.1.2604.5.1.9]
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.9]
       key: sfos.hw.discovery
       delay: 1h
       filter:
@@ -3248,20 +3660,26 @@ zabbix_export:
       item_prototypes:
       - uuid: 0145ee40093b46b49c2c5149f18da447
         name: 'Temperature: {#HW.NAME}'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+        type: DEPENDENT
         key: sfos.hw.temp[{#HW.ID}]
-        delay: 3m
+        delay: '0'
         history: 30d
         value_type: FLOAT
         discover: NO_DISCOVER
         units: °C
         description: sfosCPUTemperature / sfosNPUTemperature, reported in tenths of a degree Celsius.
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: MULTIPLIER
           parameters:
           - '0.1'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3306,15 +3724,22 @@ zabbix_export:
             value: '{#HW.NAME}'
       - uuid: 527e0e4632014b408ef2717923df0d14
         name: 'Fan speed: {#HW.NAME}'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+        type: DEPENDENT
         key: sfos.hw.fan[{#HW.ID}]
-        delay: 3m
+        delay: '0'
         history: 30d
         value_type: UNSIGNED
         discover: NO_DISCOVER
         units: rpm
         description: sfosFanSpeed.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3337,9 +3762,9 @@ zabbix_export:
             value: '{#HW.NAME}'
       - uuid: 42f27438ca834b9daf64e72b6c7d4fd1
         name: 'Power supply: {#HW.NAME}'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+        type: DEPENDENT
         key: sfos.hw.psu[{#HW.ID}]
+        delay: '0'
         history: 30d
         value_type: UNSIGNED
         discover: NO_DISCOVER
@@ -3347,9 +3772,16 @@ zabbix_export:
         valuemap:
           name: SFOS power supply status
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.{#HW.SUFFIX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: DISCARD_UNCHANGED_HEARTBEAT
           parameters:
           - 1h
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3374,19 +3806,25 @@ zabbix_export:
             value: '{#HW.NAME}'
       - uuid: 231c3a21af004b96b2b6b3a2d70bedf1
         name: 'PoE {#HW.NAME}: power status'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.3.{#HW.INDEX}
+        type: DEPENDENT
         key: sfos.hw.poe.enabled[{#HW.ID}]
-        delay: 5m
+        delay: '0'
         history: 30d
         value_type: UNSIGNED
         discover: NO_DISCOVER
         valuemap:
           name: SFOS PoE power status
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.5.1.3.{#HW.INDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: DISCARD_UNCHANGED_HEARTBEAT
           parameters:
           - 1h
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3394,19 +3832,25 @@ zabbix_export:
           value: '{#HW.NAME}'
       - uuid: 876a07ecb8bf468ba98c64add4a16551
         name: 'PoE {#HW.NAME}: power limit'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.4.{#HW.INDEX}
+        type: DEPENDENT
         key: sfos.hw.poe.limit[{#HW.ID}]
-        delay: 5m
+        delay: '0'
         history: 30d
         value_type: FLOAT
         discover: NO_DISCOVER
         units: W
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.5.1.4.{#HW.INDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: MULTIPLIER
           parameters:
           - '0.001'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3414,19 +3858,25 @@ zabbix_export:
           value: '{#HW.NAME}'
       - uuid: e79aa17a71de4a2699b7ac7d8750a61b
         name: 'PoE {#HW.NAME}: power used'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.5.{#HW.INDEX}
+        type: DEPENDENT
         key: sfos.hw.poe.used[{#HW.ID}]
-        delay: 5m
+        delay: '0'
         history: 30d
         value_type: FLOAT
         discover: NO_DISCOVER
         units: W
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.5.1.5.{#HW.INDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: MULTIPLIER
           parameters:
           - '0.001'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3434,19 +3884,25 @@ zabbix_export:
           value: '{#HW.NAME}'
       - uuid: 724aa7d0dc2a4d2eaedd4637053d5b7d
         name: 'PoE {#HW.NAME}: voltage'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.6.{#HW.INDEX}
+        type: DEPENDENT
         key: sfos.hw.poe.voltage[{#HW.ID}]
-        delay: 5m
+        delay: '0'
         history: 30d
         value_type: FLOAT
         discover: NO_DISCOVER
         units: V
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.5.1.6.{#HW.INDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: MULTIPLIER
           parameters:
           - '0.001'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3454,19 +3910,25 @@ zabbix_export:
           value: '{#HW.NAME}'
       - uuid: 493c7bc9375e4008914a813eef6f805e
         name: 'PoE {#HW.NAME}: current'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.9.5.1.7.{#HW.INDEX}
+        type: DEPENDENT
         key: sfos.hw.poe.current[{#HW.ID}]
-        delay: 5m
+        delay: '0'
         history: 30d
         value_type: FLOAT
         discover: NO_DISCOVER
         units: A
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.9.5.1.7.{#HW.INDEX}
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: MULTIPLIER
           parameters:
           - '0.001'
           error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.hw.walk
         tags:
         - tag: component
           value: hardware
@@ -3488,6 +3950,12 @@ zabbix_export:
         - tag: sensor
           value: '{#HW.NAME}'
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#HW.VALUE}'
+        - 1.3.6.1.4.1.2604.5.1.9
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: JAVASCRIPT
         parameters:
         - |
@@ -3590,7 +4058,7 @@ zabbix_export:
     - uuid: 9728a1f034654a408f29b7cec597c7ed
       name: License discovery
       type: SNMP_AGENT
-      snmp_oid: discovery[{#LIC.VALUE},1.3.6.1.4.1.2604.5.1.5]
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.5]
       key: sfos.license.discovery
       delay: 12h
       filter:
@@ -3606,10 +4074,9 @@ zabbix_export:
       item_prototypes:
       - uuid: 6833841a61dd437ebd6da75263c10d0f
         name: 'License {#LIC.NAME}: Status'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.5.{#LIC.ID}.1.0
+        type: DEPENDENT
         key: sfos.license.status[{#LIC.ID}]
-        delay: 1h
+        delay: '0'
         history: 400d
         value_type: UNSIGNED
         trends: '0'
@@ -3617,9 +4084,16 @@ zabbix_export:
         valuemap:
           name: SFOS license status
         preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.5.{#LIC.ID}.1.0
+          - '0'
+          error_handler: ORIGINAL_ERROR
         - type: DISCARD_UNCHANGED_HEARTBEAT
           parameters:
           - 1d
+        master_item:
+          key: sfos.license.walk
         tags:
         - tag: component
           value: license
@@ -3640,14 +4114,21 @@ zabbix_export:
             value: license
       - uuid: 16a1aec73a2f4e74aa05c9bb9bdd965f
         name: 'License {#LIC.NAME}: Expiry date'
-        type: SNMP_AGENT
-        snmp_oid: 1.3.6.1.4.1.2604.5.1.5.{#LIC.ID}.2.0
+        type: DEPENDENT
         key: sfos.license.expiry[{#LIC.ID}]
-        delay: 6h
+        delay: '0'
         history: 30d
         value_type: CHAR
         trends: '0'
         description: Expiry date as the firewall reports it.
+        preprocessing:
+        - type: SNMP_WALK_VALUE
+          parameters:
+          - 1.3.6.1.4.1.2604.5.1.5.{#LIC.ID}.2.0
+          - '1'
+          error_handler: ORIGINAL_ERROR
+        master_item:
+          key: sfos.license.walk
         tags:
         - tag: component
           value: license
@@ -3730,6 +4211,12 @@ zabbix_export:
         - tag: scope
           value: license
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#LIC.VALUE}'
+        - 1.3.6.1.4.1.2604.5.1.5
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: JAVASCRIPT
         parameters:
         - |
@@ -3754,7 +4241,7 @@ zabbix_export:
     - uuid: aeba2e0cee92475da45f33bfdffbc2ef
       name: VPN site WAN discovery
       type: SNMP_AGENT
-      snmp_oid: discovery[{#VPN.NAME},1.3.6.1.4.1.2604.5.1.6.1.1.1.1.2]
+      snmp_oid: walk[1.3.6.1.4.1.2604.5.1.6.1.1.1.1.2]
       key: sfos.vpn.site.discovery
       delay: 30m
       filter:
@@ -3792,6 +4279,12 @@ zabbix_export:
         - tag: sfos.wan
           value: '{#WAN}'
       preprocessing:
+      - type: SNMP_WALK_TO_JSON
+        parameters:
+        - '{#VPN.NAME}'
+        - 1.3.6.1.4.1.2604.5.1.6.1.1.1.1.2
+        - '1'
+        error_handler: ORIGINAL_ERROR
       - type: JAVASCRIPT
         parameters:
         - |

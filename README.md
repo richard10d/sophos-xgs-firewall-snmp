@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It also handles interfaces that come and go (VPN xfrm tunnels), skips admin-down ports, and can read the interface names and zones you assign on the firewall from its REST API.
 
-- **Version:** 1.15.2 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 2.0.0 for Zabbix 7.0 and 8.0; 1.15.2 (frozen) for Zabbix 6.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -16,7 +16,7 @@ Each Zabbix version has its own folder. Use the file that matches your Zabbix se
 | --- | --- | --- |
 | 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | **Frozen at 1.15.2, no longer maintained.** Last tested on a 6.0 server with 1.15.0 (XGS 116, 126 and 2100). New features go into the 7.0 and 8.0 files only |
 | 7.0 LTS | [`zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml) | Passes Zabbix 7.0's import and item API validation; never tested on a 7.0 server |
-| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested.** In use on a Zabbix 8.0 server from version 1.15.2; the version tested going forward |
+| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested** with 1.15.2 on a Zabbix 8.0 server; the version tested going forward. 2.0.0 (asynchronous polling) passes Zabbix 8.0's import and item API validation and awaits its first live test |
 
 All three files are the same template with the same element IDs, so after you upgrade Zabbix you can import the newer file over the old one and keep all history (see [Upgrading Zabbix](#upgrading-zabbix-60--70--80)). Versions in between (6.2, 6.4, 7.2, 7.4) can import the file for the version below them.
 
@@ -54,7 +54,7 @@ How the parent tie works: Zabbix can't make a discovered trigger depend on a tri
 - fping installed on the server or proxy that polls the firewall (for the ICMP check).
 - SNMPv2c or SNMPv3. Credentials live on the host's SNMP interface, not in the template.
 
-Tested on XGS 116, XGS 126 and XGS 2100 over both SNMPv2c and SNMPv3, with Zabbix 8.0 from version 1.15.2. Zabbix 6.0 was tested up to version 1.15.0; the 6.0 and 7.0 files are still built and validated with each release but no longer tested on a live server. Older SFOS versions are supported; only the hardware sensors (v22 or later) and the REST API features (v23 or later) need newer firmware. Other models, XG and virtual appliances should work but haven't been tested; confirm with the walks under [Verification](#verification). Virtual and cloud firewalls report no hardware sensors.
+Tested on XGS 116, XGS 126 and XGS 2100 over both SNMPv2c and SNMPv3, with Zabbix 8.0 from version 1.15.2. Zabbix 6.0 was tested up to version 1.15.0, and its file is frozen at 1.15.2. The 7.0 file is built and validated with each release but not tested on a live server. Older SFOS versions are supported; only the hardware sensors (v22 or later) and the REST API features (v23 or later) need newer firmware. Other models, XG and virtual appliances should work but haven't been tested; confirm with the walks under [Verification](#verification). Virtual and cloud firewalls report no hardware sensors.
 
 ## Before you start
 
@@ -99,9 +99,10 @@ Menu names below match recent SFOS releases; confirm them on your firmware. Use 
    - Privacy protocol: AES128
    - Privacy passphrase: `{$SNMPV3_PRIVATEPASS}`
    - Use bulk requests: on
+   - Max repetition count: 50 (Zabbix 7.0 and later; rows per bulk request, so each table walk takes fewer round trips)
 3. If snmpwalk works but Zabbix reports authentication errors, reload the SNMP cache on whichever process polls the host: `zabbix_server -R snmp_cache_reload` or `zabbix_proxy -R snmp_cache_reload`.
 
-**Or switch every firewall with the script.** `tools/set_snmpv3_interface.py` makes the SNMPv3 change above on each host that uses the template, through the Zabbix API, and leaves the address, DNS name and port alone. With `--set-macros` it first asks for each host's `{$SNMPV3_SECURITYNAME}`, `{$SNMPV3_AUTHPASS}`, `{$SNMPV3_PRIVATEPASS}` and `{$SFOS.API.KEY}`, and builds `{$SFOS.API.URL}` itself from the interface's current DNS name or IP (whichever "Connect to" uses) and the host's `{$SFOS.API.PORT}`, or 4444: for example `https://firewall.example.lan:4444`. Passphrases and the API key are typed at hidden prompts and saved as Secret text (the API key as Text on 6.0, because the URL is set). Press Enter to keep a macro as it is. `--url` is your Zabbix web front end, the address you log in to, not a firewall.
+**Or switch every firewall with the script.** `tools/set_snmpv3_interface.py` makes the SNMPv3 change above on each host that uses the template, through the Zabbix API, and leaves the address, DNS name and port alone. With `--set-macros` it first asks for each host's `{$SNMPV3_SECURITYNAME}`, `{$SNMPV3_AUTHPASS}`, `{$SNMPV3_PRIVATEPASS}` and `{$SFOS.API.KEY}`, and builds `{$SFOS.API.URL}` itself from the interface's current DNS name or IP (whichever "Connect to" uses) and the host's `{$SFOS.API.PORT}`, or 4444: for example `https://firewall.example.lan:4444`. Passphrases and the API key are typed at hidden prompts and saved as Secret text (the API key as Text on 6.0, because the URL is set). Press Enter to keep a macro as it is. On Zabbix 7.0 and later it also sets **Max repetition count** to 50 (`--max-repetitions` to change it). `--url` is your Zabbix web front end, the address you log in to, not a firewall.
 
 ```
 read -rsp 'Zabbix API token: ' ZABBIX_API_TOKEN; echo; export ZABBIX_API_TOKEN
@@ -175,6 +176,8 @@ Updating the template in place keeps all history. Item keys don't change between
     - Stop and cancel: an existing item shown as removed (red) and the same key added again (green). That would replace the item and lose its history.
 
 Version 1.5.1 renamed the template. Zabbix matches templates by UUID before name, so importing it over an earlier version renames the existing template in place and keeps its history. Update anything that refers to the template by its old name, such as API scripts.
+
+**Upgrading to 2.0.0 (Zabbix 7.0 and 8.0).** 2.0.0 changes how values are polled, not what is monitored. In the import preview, the interface, tunnel, sensor, license, service, HA and device-information items show as **updated** (their type changes from SNMP agent to Dependent item), and nine *Raw: …* items show as new. No existing item should show as removed. Keys, names and IDs are unchanged, so history, graphs, alerts and dashboards carry on. Every proxy that polls these firewalls must also run Zabbix 7.0 or later.
 
 ## Upgrading Zabbix (6.0 → 7.0 → 8.0)
 
@@ -537,9 +540,14 @@ unset C
 ## Zabbix 7.0 and 8.0 notes
 
 - Menu paths move from **Configuration** to **Data collection**.
-- The 7.0 and 8.0 templates behave exactly like the 6.0 one, including keeping lost network interface items for 7 days (zone items are removed at the next discovery on every version). On these versions you can also set the discovery rules' **Disable lost resources** to Immediately, so removed interfaces stop polling right away.
+- **Asynchronous polling (2.0.0 and later).** The 7.0 and 8.0 templates use Zabbix 7.0's asynchronous SNMP pollers, which run many requests at once from a few processes instead of one request per poller process:
+  - **Tables are walked once and split.** A *Raw: …* item walks a whole table in bulk requests, and the individual items are filled from it inside Zabbix (*SNMP walk value* preprocessing). Interface status and admin state: one walk a minute. Traffic, errors and discards: one walk every 3 minutes. Speed: every 5 minutes. IPsec tunnels, HA and hardware sensors: one walk a minute each. The twelve services: one walk every 5 minutes. Device information and licenses: hourly.
+  - **Single values** (memory, swap, disk, users, uptime, contact, location, description) are read with `get[]`.
+  - **Discovery** walks its columns with `walk[]` and builds the lists with *SNMP walk to JSON*.
+  - The *Raw* items aren't stored, and their values never alert. If one shows **Not supported**, every item split from it stops updating, and its error says why, for example a timeout.
+  - Walks return every interface the firewall lists, including the internal ones the template doesn't monitor, so each answer is larger than a single value. Set the interface's **Max repetition count** to 50 (the SNMPv3 script does) so a walk takes one or two round trips.
+- Lost network interface items are kept for 7 days (zone items are removed at the next discovery). On these versions you can also set the discovery rules' **Disable lost resources** to Immediately, so removed interfaces stop polling right away.
 - On 8.0 (and 7.2 or later), the **Top items** widget can show the report figures by item pattern instead of one Top hosts column per figure.
-- A later revision could switch to `walk[]` bulk polling on 7.0 and later, reading all interface states in one request per poll.
 
 ## Repository layout and maintenance
 

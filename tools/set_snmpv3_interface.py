@@ -63,7 +63,7 @@ import sys
 import urllib.error
 import urllib.request
 
-VERSION = '1.5.0'
+VERSION = '1.6.0'
 DEFAULT_TEMPLATE = 'Sophos XGS Firewall SNMP'
 INTERFACE_TYPE_SNMP = 2
 # Values from ui/include/defines.inc.php; the same in Zabbix 6.0, 7.0 and 8.0.
@@ -145,7 +145,8 @@ def describe(d):
     lvl = {str(n): k for k, n in SECURITY_LEVELS.items()}.get(str(d.get('securitylevel')), '?')
     auth = {str(n): k for k, n in AUTH_PROTOCOLS.items()}.get(str(d.get('authprotocol')), '?')
     priv = {str(n): k for k, n in PRIV_PROTOCOLS.items()}.get(str(d.get('privprotocol')), '?')
-    return 'SNMPv3 %s %s/%s, name %s' % (lvl, auth, priv, d.get('securityname') or '(empty)')
+    rep = ', max repetitions %s' % d['max_repetitions'] if d.get('max_repetitions') else ''
+    return 'SNMPv3 %s %s/%s, name %s%s' % (lvl, auth, priv, d.get('securityname') or '(empty)', rep)
 
 
 def macro_name(text):
@@ -299,6 +300,10 @@ def change(api, args):
         'privpassphrase': args.priv_passphrase,
         'bulk': '0' if args.no_bulk else '1',
     }
+    if args.zver != '6.0':
+        # Zabbix 7.0+: rows per GetBulk request for walk[] items. The template walks whole interface
+        # columns, so a higher value means fewer round trips to the firewall.
+        target['max_repetitions'] = str(args.max_repetitions)
     needed = [m for m in (macro_name(args.security_name),
                           macro_name(args.auth_passphrase) if args.security_level != 'noAuthNoPriv' else None,
                           macro_name(args.priv_passphrase) if args.security_level == 'authPriv' else None) if m]
@@ -344,7 +349,7 @@ def change(api, args):
             continue
         for r in rows:
             cur = r['details']
-            if all(str(cur.get(k, '')) == target[k] for k in FIELDS):
+            if all(str(cur.get(k, '')) == target[k] for k in target):
                 counts['same'] += 1
                 print('  = %s: already set' % h['name'])
                 continue
@@ -416,6 +421,8 @@ def main():
     p.add_argument('--priv-passphrase', default='{$SNMPV3_PRIVATEPASS}', help='default: %(default)s')
     p.add_argument('--context-name', default='', help='default: empty')
     p.add_argument('--no-bulk', action='store_true', help='turn off "Use bulk requests"')
+    p.add_argument('--max-repetitions', type=int, default=50, choices=range(1, 101), metavar='1-100',
+                   help='Zabbix 7.0+: "Max repetition count" for walk[] (rows per bulk request; default 50)')
     p.add_argument('--insecure', action='store_true', help="don't verify the front end's TLS certificate")
     p.add_argument('--ca-file', help='CA bundle for a self-signed front-end certificate')
     p.add_argument('--version', action='version', version='%(prog)s ' + VERSION)

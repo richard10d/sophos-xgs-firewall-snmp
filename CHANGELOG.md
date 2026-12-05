@@ -2,6 +2,20 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 2.0.0 — 2026-12-05
+
+Zabbix 7.0 and 8.0 only. Zabbix 6.0 stays on 1.15.2.
+
+- **Asynchronous SNMP polling.** Every SNMP check now uses the `walk[]` and `get[]` forms that Zabbix 7.0's asynchronous pollers handle:
+  - Tables are walked once by nine new *Raw: …* items (interface status, interface counters, interface speed, IPsec tunnels, hardware sensors, HA, services, device information, licenses), and the individual items are filled from those walks with *SNMP walk value* preprocessing.
+  - Single values (memory, swap, disk, live users, uptime, contact, location, description) use `get[]`.
+  - Discovery rules and the CPU item walk with `walk[]` and *SNMP walk to JSON*.
+- Item keys, names, value types and IDs are unchanged, so history, alerts, graphs and dashboards carry over. Converted items change type from SNMP agent to Dependent item.
+- Some values are now collected more often because they share a walk: temperatures and fans every minute (were 3), HA peer serial and HA mode every minute (stored only on change), license expiry hourly (was 6 hours).
+- Requires a Zabbix 7.0 or later server **and proxies**.
+- `set_snmpv3_interface.py` 1.6.0: on Zabbix 7.0+ also sets the interface's **Max repetition count** (default 50, `--max-repetitions`), so each walk takes fewer round trips.
+- The build now uses the 7.0 file as its source and builds 8.0 from it.
+
 ## 1.15.2 — 2026-12-05
 
 - **Last release for Zabbix 6.0.** The 6.0 template is frozen at this version. From here on the 7.0 file is the source and the 8.0 file is built from it; new features go into 7.0 and 8.0 only.
