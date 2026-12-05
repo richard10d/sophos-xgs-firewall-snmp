@@ -100,7 +100,8 @@ Menu names below match recent SFOS releases; confirm them on your firmware. Use 
    - Privacy passphrase: `{$SNMPV3_PRIVATEPASS}`
    - Use bulk requests: on
    - Max repetition count: 50 (Zabbix 7.0 and later; rows per bulk request, so each table walk takes fewer round trips)
-3. If snmpwalk works but Zabbix reports authentication errors, reload the SNMP cache on whichever process polls the host: `zabbix_server -R snmp_cache_reload` or `zabbix_proxy -R snmp_cache_reload`.
+3. To test the credentials from the proxy first, run `bash tools/snmpv3_test.sh 172.16.1.4`. It asks for the security name and both passphrases (hidden), reads the system name and Sophos device details, bulk-walks the Sophos branch the way Zabbix 7.0+ does, and explains common failures.
+4. If snmpwalk works but Zabbix reports authentication errors, reload the SNMP cache on whichever process polls the host: `zabbix_server -R snmp_cache_reload` or `zabbix_proxy -R snmp_cache_reload`.
 
 **Or switch every firewall with the script.** `tools/set_snmpv3_interface.py` makes the SNMPv3 change above on each host that uses the template, through the Zabbix API, and leaves the address, DNS name and port alone. With `--set-macros` it first asks for each host's `{$SNMPV3_SECURITYNAME}`, `{$SNMPV3_AUTHPASS}`, `{$SNMPV3_PRIVATEPASS}` and `{$SFOS.API.KEY}`, and builds `{$SFOS.API.URL}` itself from the interface's current DNS name or IP (whichever "Connect to" uses) and the host's `{$SFOS.API.PORT}`, or 4444: for example `https://firewall.example.lan:4444`. Passphrases and the API key are typed at hidden prompts and saved as Secret text (the API key as Text on 6.0, because the URL is set). Press Enter to keep a macro as it is. On Zabbix 7.0 and later it also sets **Max repetition count** to 50 (`--max-repetitions` to change it). `--url` is your Zabbix web front end, the address you log in to, not a firewall.
 
@@ -556,7 +557,7 @@ unset C
 | `zabbix-7.0/` | The template for Zabbix 7.0. **This is the source file**: make every change here. |
 | `zabbix-8.0/` | Built from the 7.0 file. Don't edit it by hand. |
 | `zabbix-6.0/` | Frozen at version 1.15.2 for Zabbix 6.0 users. Not built or changed any more. |
-| `tools/` | The SNMPv3 and dashboard scripts. |
+| `tools/` | The SNMPv3 switch script, the SNMPv3 test script and the dashboard script. |
 | `build/` | The build script that makes the 8.0 file. |
 
 To make a new release:

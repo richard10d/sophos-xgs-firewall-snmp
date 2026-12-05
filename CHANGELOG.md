@@ -15,6 +15,7 @@ Zabbix 7.0 and 8.0 only. Zabbix 6.0 stays on 1.15.2.
 - Requires a Zabbix 7.0 or later server **and proxies**.
 - `set_snmpv3_interface.py` 1.6.0: on Zabbix 7.0+ also sets the interface's **Max repetition count** (default 50, `--max-repetitions`), so each walk takes fewer round trips.
 - The build now uses the 7.0 file as its source and builds 8.0 from it.
+- New `tools/snmpv3_test.sh`: prompts for the firewall and SNMPv3 credentials, then tests a get and a bulk walk the way Zabbix polls, and explains common failures.
 
 ## 1.15.2 — 2026-12-05
 
