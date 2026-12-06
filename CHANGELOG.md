@@ -4,6 +4,8 @@ Updating in place keeps history: item keys don't change between versions, except
 
 ## 2.0.1 — 2026-12-05
 
+- Documentation reorganized: a short README with a quick start, and the full guide split into pages under `docs/` (installation, configuration, features, reporting, troubleshooting, development). The text is unchanged.
+
 - *High discard rate* is now *High outbound discard rate*: it alerts on outbound discards only (a full send queue, meaning congestion), still over `{$NET.IF.DISCARDS.WARN}` (10/s) for 5 minutes. Inbound discards are normal on Sophos, because Linux counts traffic the firewall doesn't handle (LLDP, spanning tree, unused IPv6, unconfigured VLAN tags) as discards. They're still collected, and alert only where the new `{$NET.IF.IN.DISCARDS.WARN}` is set above 0 (default 0). Open alerts caused by inbound discards close after the import.
 
 ## 2.0.0 — 2026-12-05
