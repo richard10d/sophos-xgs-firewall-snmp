@@ -1,0 +1,83 @@
+# Copyright (c) 2026 Richard Roderick (10D Tech)
+# SPDX-License-Identifier: MIT
+name: Bug report
+description: Something in the template or scripts doesn't work as documented.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Before you paste anything, remove IP addresses, serial numbers,
+        host, tunnel and site names, and anything else that identifies your network.** Never
+        include passwords, SNMP community strings or passphrases, or API keys. If you posted one
+        by mistake, rotate it straight away.
+  - type: input
+    id: template-version
+    attributes:
+      label: Template version
+      description: From the template's description in Zabbix, or the release you downloaded.
+      placeholder: "2.0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: zabbix-version
+    attributes:
+      label: Zabbix version
+      options: ["8.0", "7.4", "7.2", "7.0", "6.0 (frozen at 1.15.2)", "Other"]
+    validations:
+      required: true
+  - type: input
+    id: zabbix-exact
+    attributes:
+      label: Exact Zabbix server and proxy versions
+      placeholder: "Server 8.0.1, proxy 8.0.1"
+  - type: input
+    id: firewall
+    attributes:
+      label: Firewall model and SFOS version
+      placeholder: "XGS 126, SFOS 23.0 GA build 371"
+    validations:
+      required: true
+  - type: dropdown
+    id: snmp
+    attributes:
+      label: SNMP version
+      options: [SNMPv3, SNMPv2c]
+    validations:
+      required: true
+  - type: checkboxes
+    id: api
+    attributes:
+      label: REST API (SFOS v23+)
+      options:
+        - label: "`{$SFOS.API.KEY}` is set"
+        - label: "`{$SFOS.API.URL}` is set"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Which item, alert or discovery rule, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: errors
+    attributes:
+      label: Errors or values (redacted)
+      description: The item's error from Latest data or the discovery rule's Info column, or the relevant part of an SNMP walk. Redact names and addresses first.
+      render: text
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Import the 8.0 file with Update existing
+        2. ...
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed IP addresses, serial numbers, names and all credentials from this report.
+          required: true
+        - label: I read the troubleshooting page (docs/troubleshooting.md).

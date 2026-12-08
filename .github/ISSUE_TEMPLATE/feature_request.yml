@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Richard Roderick (10D Tech)
+# SPDX-License-Identifier: MIT
+name: Feature request
+description: Suggest something new to monitor or a change to how the template behaves.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New features go into the Zabbix 7.0 and 8.0 templates only; the 6.0 template is frozen.
+        Don't include IP addresses, serial numbers, names or credentials.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to monitor or change
+      description: What problem would this solve, or what would you like to be alerted about?
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where the data comes from
+      description: If you know it, the SNMP OID (with a redacted sample value) or the SFOS REST API endpoint.
+      render: text
+  - type: input
+    id: firewall
+    attributes:
+      label: Firewall model and SFOS version you'd use it on
+      placeholder: "XGS 2100, SFOS 23.0"
+  - type: textarea
+    id: alerting
+    attributes:
+      label: Alerting
+      description: Should it alert? At what severity, and should anything else be suppressed while it's active?

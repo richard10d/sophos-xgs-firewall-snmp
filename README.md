@@ -8,6 +8,8 @@ A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one roo
 
 Copyright (c) 2026 Richard Roderick (10D Tech).
 
+**Support:** provided as is, without warranty. Issues and pull requests are welcome, but there's no guaranteed response time. Before posting a walk, log or screenshot, remove IP addresses, serial numbers, tunnel and site names, and anything that identifies your network. To report a security problem privately, see [SECURITY.md](SECURITY.md).
+
 ## Which file to use
 
 Each Zabbix version has its own folder. Use the file that matches your Zabbix server; the same files are attached to each release on the [Releases](https://github.com/richard10d/sophos-xgs-firewall-snmp/releases) page.
@@ -16,7 +18,7 @@ Each Zabbix version has its own folder. Use the file that matches your Zabbix se
 | --- | --- | --- |
 | 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | **Frozen at 1.15.2, no longer maintained.** Last tested on a 6.0 server with 1.15.0 (XGS 116, 126 and 2100). New features go into the 7.0 and 8.0 files only |
 | 7.0 LTS | [`zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml) | Passes Zabbix 7.0's import and item API validation; never tested on a 7.0 server |
-| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested** with 1.15.2 on a Zabbix 8.0 server; the version tested going forward. 2.0.0 (asynchronous polling) passes Zabbix 8.0's import and item API validation and awaits its first live test |
+| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested.** In use with 2.0.1 on a Zabbix 8.0 server; the version tested going forward |
 
 All three files are the same template with the same element IDs, so after you upgrade Zabbix you can import the newer file over the old one and keep all history (see [Upgrading Zabbix](docs/install.md#upgrading-zabbix-60--70--80)). Versions in between (6.2, 6.4, 7.2, 7.4) can import the file for the version below them.
 

@@ -9,6 +9,8 @@
 | `zabbix-8.0/` | Built from the 7.0 file. Don't edit it by hand. |
 | `zabbix-6.0/` | Frozen at version 1.15.2 for Zabbix 6.0 users. Not built or changed any more. |
 | `docs/` | The documentation pages linked from the README. |
+| `.github/` | Issue forms and the pull request checklist. |
+| `SECURITY.md` | How to report a security problem privately. |
 | `tools/` | The SNMPv3 switch script, the SNMPv3 test script and the dashboard script. |
 | `build/` | The build script that makes the 8.0 file. |
 

@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Richard Roderick (10D Tech)
+# SPDX-License-Identifier: MIT
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/richard10d/sophos-xgs-firewall-snmp/security/advisories/new
+    about: Please don't open public issues for security problems.
+  - name: Installation and configuration guide
+    url: https://github.com/richard10d/sophos-xgs-firewall-snmp/blob/main/docs/install.md
+    about: Check the guide and the troubleshooting page before opening an issue.
