@@ -59,6 +59,7 @@ Replacing another Sophos template? Read [Installation](docs/install.md#installat
 | [Troubleshooting and notes](docs/troubleshooting.md) | Known limitations, Zabbix 7.0 and 8.0 notes |
 | [Development and releases](docs/development.md) | Repository layout, the build, making a release |
 | [Changelog](CHANGELOG.md) | What changed in each version |
+| [Contributing](CONTRIBUTING.md) | Reporting bugs, testing, and proposing changes |
 
 ## License
 
