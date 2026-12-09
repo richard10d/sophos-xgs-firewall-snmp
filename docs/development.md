@@ -8,7 +8,7 @@
 | `zabbix-7.0/` | The template for Zabbix 7.0. **This is the source file**: make every change here. |
 | `zabbix-8.0/` | Built from the 7.0 file. Don't edit it by hand. |
 | `zabbix-6.0/` | Frozen at version 1.15.2 for Zabbix 6.0 users. Not built or changed any more. |
-| `docs/` | The documentation pages linked from the README. |
+| `docs/` | The documentation pages linked from the README; `docs/images/` holds the social preview image. |
 | `.github/` | Issue forms and the pull request checklist. |
 | `SECURITY.md` | How to report a security problem privately. |
 | `CONTRIBUTING.md` | How to report bugs, test and propose changes. |

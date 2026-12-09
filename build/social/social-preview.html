@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License. -->
+<html><head><meta charset="utf-8"><title>Social preview</title>
+<style>
+  html,body{margin:0;padding:0}
+  body{width:1280px;height:640px;overflow:hidden;font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;
+       background:radial-gradient(1200px 700px at 85% 40%,#12304a 0%,#0b1626 55%,#070d18 100%);color:#e8eef6;position:relative}
+  .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(120,170,220,.06) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(120,170,220,.06) 1px,transparent 1px);background-size:40px 40px}
+  .left{position:absolute;left:72px;top:78px;width:560px}
+  .kicker{font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:#5fd1b8;font-weight:600}
+  h1{font-size:64px;line-height:1.04;margin:18px 0 0;font-weight:800;letter-spacing:-.02em}
+  h1 span{color:#5fd1b8}
+  .tag{margin-top:26px;font-size:28px;line-height:1.35;color:#b9c7d8}
+  .tag b{color:#fff}
+  .chips{margin-top:34px;display:flex;flex-wrap:wrap;gap:10px;width:540px}
+  .chip{font-size:17px;padding:8px 14px;border-radius:999px;border:1px solid rgba(95,209,184,.35);color:#cfe9e2;background:rgba(95,209,184,.07)}
+  .foot{position:absolute;left:72px;bottom:44px;font-size:19px;color:#7f93ab;letter-spacing:.01em}
+  .foot b{color:#c9d6e6;font-weight:600}
+  svg{position:absolute;right:40px;top:40px}
+</style></head><body>
+<div class="grid"></div>
+<div class="left">
+  <div class="kicker">Zabbix 7.0 · 8.0 template</div>
+  <h1>Sophos XGS<br>Firewall <span>SNMP</span></h1>
+  <div class="tag">One <b>root-cause alert</b>,<br>not an alert storm.</div>
+  <div class="chips">
+    <div class="chip">VPN peer awareness</div><div class="chip">Multi-WAN</div>
+    <div class="chip">Name-keyed interfaces</div><div class="chip">SFOS v23 API</div><div class="chip">Async SNMP</div>
+  </div>
+</div>
+<div class="foot"><b>github.com/richard10d/sophos-xgs-firewall-snmp</b> &nbsp;·&nbsp; MIT &nbsp;·&nbsp; © 2026 Richard Roderick (10D Tech)</div>
+
+<svg width="600" height="560" viewBox="0 0 600 560">
+  <defs>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="card" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#13243a"/><stop offset="1" stop-color="#0e1b2d"/></linearGradient>
+  </defs>
+  <!-- mesh -->
+  <g stroke-width="3" fill="none">
+    <path d="M120 90 L300 60" stroke="#3e7fa8" opacity=".8"/>
+    <path d="M120 90 L210 250" stroke="#3e7fa8" opacity=".8"/>
+    <path d="M300 60 L210 250" stroke="#3e7fa8" opacity=".8"/>
+    <path d="M300 60 L470 150" stroke="#ff5d6c" stroke-dasharray="9 9" opacity=".95"/>
+    <path d="M120 90 L470 150" stroke="#ff5d6c" stroke-dasharray="9 9" opacity=".95"/>
+    <path d="M210 250 L470 150" stroke="#ff5d6c" stroke-dasharray="9 9" opacity=".95"/>
+  </g>
+  <!-- nodes -->
+  <g font-weight="700" font-size="22" text-anchor="middle">
+    <g><circle cx="120" cy="90" r="34" fill="#13314a" stroke="#5fd1b8" stroke-width="3"/><text x="120" y="98" fill="#e8f6f2">AA</text></g>
+    <g><circle cx="300" cy="60" r="34" fill="#13314a" stroke="#5fd1b8" stroke-width="3"/><text x="300" y="68" fill="#e8f6f2">CC</text></g>
+    <g><circle cx="210" cy="250" r="34" fill="#13314a" stroke="#5fd1b8" stroke-width="3"/><text x="210" y="258" fill="#e8f6f2">DD</text></g>
+    <g filter="url(#glow)"><circle cx="470" cy="150" r="38" fill="#3a1620" stroke="#ff5d6c" stroke-width="3.5"/><text x="470" y="158" fill="#ffd9dd">BB</text></g>
+  </g>
+  <text x="470" y="212" text-anchor="middle" font-size="15" fill="#ff8f99" font-weight="600" letter-spacing=".06em">WAN2 DOWN</text>
+
+  <!-- alert panel -->
+  <g transform="translate(150,300)">
+    <rect width="430" height="236" rx="16" fill="url(#card)" stroke="rgba(120,170,220,.25)"/>
+    <text x="22" y="34" font-size="15" fill="#7f93ab" font-weight="600" letter-spacing=".12em">PROBLEMS</text>
+    <g font-size="17" fill="#5e6f84">
+      <g opacity=".55"><text x="22" y="72">Tunnel AA1_BB2 down</text><line x1="20" y1="66" x2="210" y2="66" stroke="#5e6f84" stroke-width="2"/><text x="408" y="72" text-anchor="end" font-size="13" letter-spacing=".08em">SUPPRESSED</text></g>
+      <g opacity=".5"><text x="22" y="104">Tunnel CC2_BB2 down</text><line x1="20" y1="98" x2="212" y2="98" stroke="#5e6f84" stroke-width="2"/><text x="408" y="104" text-anchor="end" font-size="13" letter-spacing=".08em">SUPPRESSED</text></g>
+      <g opacity=".45"><text x="22" y="136">Tunnel DD1_BB2 down</text><line x1="20" y1="130" x2="210" y2="130" stroke="#5e6f84" stroke-width="2"/><text x="408" y="136" text-anchor="end" font-size="13" letter-spacing=".08em">SUPPRESSED</text></g>
+    </g>
+    <g transform="translate(14,156)">
+      <rect width="402" height="62" rx="11" fill="rgba(255,93,108,.12)" stroke="#ff5d6c" stroke-width="2"/>
+      <circle cx="26" cy="31" r="7" fill="#ff5d6c" filter="url(#glow)"/>
+      <text x="46" y="27" font-size="18" fill="#fff" font-weight="700">BB: WAN2 address unreachable</text>
+      <text x="46" y="48" font-size="14" fill="#ffb3ba">1 alert · root cause</text>
+    </g>
+  </g>
+</svg>
+</body></html>
