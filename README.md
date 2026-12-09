@@ -10,6 +10,8 @@ Copyright (c) 2026 Richard Roderick (10D Tech).
 
 **Support:** provided as is, without warranty. Issues and pull requests are welcome, but there's no guaranteed response time. Before posting a walk, log or screenshot, remove IP addresses, serial numbers, tunnel and site names, and anything that identifies your network. To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
+**Community:** discussion on the [Zabbix forum](https://www.zabbix.com/forum/zabbix-cookbook/519081-sophos-xgs-firewall-snmp-template-zabbix-7-0-8-0) · submitted to the official [Zabbix community templates](https://github.com/zabbix/community-templates/pull/916) repository (under review).
+
 ## Which file to use
 
 Each Zabbix version has its own folder. Use the file that matches your Zabbix server; the same files are attached to each release on the [Releases](https://github.com/richard10d/sophos-xgs-firewall-snmp/releases) page.
