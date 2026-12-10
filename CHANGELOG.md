@@ -4,7 +4,7 @@ Updating in place keeps history: item keys don't change between versions, except
 
 ## 2.0.2 — 2026-12-10
 
-Alert severities and outage alerts reviewed. Item keys and existing IDs are unchanged; import over 2.0.1 to update in place.
+Alert severities and outage alerts reviewed. Item keys and existing IDs are unchanged; import over 2.0.1 to update in place. In use on Zabbix 8.0.
 
 - **New: *Unavailable by ICMP ping for 10m* (Disaster).** Every enabled WAN address unreachable for `{$SFOS.OUTAGE.DISASTER.TIME}` (default 10m). It has no dependency on *Unavailable by ICMP ping*, so both are active during a sustained outage. Suppressed while the Zabbix uplink is down.
 - ***Unavailable by ICMP ping*** (3 failed pings): High → Average.

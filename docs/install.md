@@ -10,7 +10,7 @@
 - fping installed on the server or proxy that polls the firewall (for the ICMP check).
 - SNMPv2c or SNMPv3. Credentials live on the host's SNMP interface, not in the template.
 
-Tested on XGS 116, XGS 126 and XGS 2100 over both SNMPv2c and SNMPv3, with Zabbix 8.0 from version 1.15.2 (2.0.1 in use on Zabbix 8.0). Zabbix 6.0 was tested up to version 1.15.0, and its file is frozen at 1.15.2. The 7.0 file is built and validated with each release but not tested on a live server. Older SFOS versions are supported; only the hardware sensors (v22 or later) and the REST API features (v23 or later) need newer firmware. Other models, XG and virtual appliances should work but haven't been tested; confirm with the walks under [Verification](#verification). Virtual and cloud firewalls report no hardware sensors.
+Tested on XGS 116, XGS 126 and XGS 2100 over both SNMPv2c and SNMPv3, with Zabbix 8.0 from version 1.15.2 (2.0.2 in use on Zabbix 8.0). Zabbix 6.0 was tested up to version 1.15.0, and its file is frozen at 1.15.2. The 7.0 file is built and validated with each release but not tested on a live server. Older SFOS versions are supported; only the hardware sensors (v22 or later) and the REST API features (v23 or later) need newer firmware. Other models, XG and virtual appliances should work but haven't been tested; confirm with the walks under [Verification](#verification). Virtual and cloud firewalls report no hardware sensors.
 
 ## Before you start
 
