@@ -7,7 +7,7 @@
 | When this fails | You get | Suppressed |
 |---|---|---|
 | Firewall unreachable | Unavailable by ICMP ping | Everything else on the host |
-| SNMP stops answering | No SNMP data collection | All SNMP-based alerts |
+| SNMP stops answering while ping answers | No SNMP data collection | All SNMP-based alerts |
 | Physical / LAG / bridge port (e.g. Port2) | Interface Port2: Link down | VLANs on Port2 (Port2.10, Port2.20…) |
 | WAN port a tunnel listens on | Interface Port2: Link down | Every IPsec tunnel whose local gateway is Port2 |
 | Tunnel only (peer or Phase 2 issue) | VPN <name>: Tunnel down (gateway Port2 is up) | — |
@@ -31,8 +31,10 @@ How the parent tie works: Zabbix can't make a discovered trigger depend on a tri
 If you monitor firewalls over the internet and the Zabbix server (or proxy) loses its connection, every firewall fails at once. The import file includes a second template, **Zabbix Internet Uplink**, that turns this into a single alert.
 
 1. Create a host, for example `Zabbix uplink`, monitored by the same server or proxy that polls your firewalls, and link **Zabbix Internet Uplink**. Zabbix requires an interface for ping checks, so give it one, for example an Agent interface on `127.0.0.1`; the pings go to their own targets, not to that address.
-2. It pings `{$UPLINK.TARGET.1}`, `.2` and `.3` (1.1.1.1, 8.8.8.8 and 9.9.9.9 by default) every minute. *Zabbix server has lost internet access* (High) fires when all three fail three times in a row.
-3. While it is down, every firewall's *Unavailable by ICMP ping*, WAN address alerts, *No SNMP data collection* and *Sophos REST API: requests failing* are suppressed. Each firewall checks this through its *Zabbix uplink: up* item, which counts the uplink as up if it answered within `{$SFOS.UPLINK.WINDOW}` (2 minutes), well before a firewall's 3 failed pings could raise an alert.
+2. It pings `{$UPLINK.TARGET.1}`, `.2` and `.3` (1.1.1.1, 8.8.8.8 and 9.9.9.9 by default) every minute. *Zabbix server has lost internet access* (Disaster) fires when all three fail three times in a row.
+3. While it is down, every firewall's *Unavailable by ICMP ping* alerts, WAN address alerts, *No SNMP data collection* and *Sophos REST API: requests failing* are suppressed. Each firewall checks this through its *Zabbix uplink: up* item, which counts the uplink as up if it answered within `{$SFOS.UPLINK.WINDOW}` (2 minutes), well before a firewall's 3 failed pings could raise an alert.
+
+Notifications that leave over the same internet connection are delayed until it recovers.
 
 Without an uplink host, firewalls behave exactly as before. If your server and proxies use different internet connections, this check covers the connection of the poller that monitors the uplink host only.
 
@@ -44,9 +46,11 @@ Watch the proxy itself too: if a proxy stops, its firewalls go quiet rather than
 
 | Situation | Alert |
 | --- | --- |
-| Every WAN that is turned on fails | *Unavailable by ICMP ping* (High); everything else on the firewall, and its VPN peers' tunnel alerts, are suppressed |
-| WAN1 (host address) fails, another WAN answers | *Host address (WAN1) unreachable, reachable on another WAN* (Average); *No SNMP data collection* is suppressed, since SNMP goes to the host address |
-| An extra WAN fails while the firewall is still reachable | *WAN2 address unreachable* (or WAN3, WAN4) (Warning) |
+| Every enabled WAN fails | *Unavailable by ICMP ping* (Average) after 3 failed pings, then *Unavailable by ICMP ping for 10m* (Disaster) after `{$SFOS.OUTAGE.DISASTER.TIME}`. The Disaster alert does not depend on the Average one, so both are active during a sustained outage. Everything else on the firewall, and its VPN peers' tunnel alerts, are suppressed |
+| WAN1 (host address) fails, another WAN answers | *Host address (WAN1) unreachable, reachable on another WAN* (Average); *No SNMP data collection* is suppressed, since SNMP goes to the host address. After `{$SFOS.WAN.DOWN.HIGH.TIME}` (1h), also *WAN1 (host address) unreachable for 1h* (High) |
+| An extra WAN fails while the firewall is still reachable | *WAN2 address unreachable* (or WAN3, WAN4) (Average). After `{$SFOS.WAN.DOWN.HIGH.TIME}` (1h), also *WAN2 address unreachable for 1h* (High) |
+
+Notifications for the two ICMP outage alerts list the host address (WAN1) and *Other WANs reachable*: the number of enabled WAN2 to WAN4 addresses that answered their last ping. WAN slots that are not enabled are left out.
 
 Without these macros, a firewall behaves as before: one address, one ping. A WAN slot that isn't turned on pings the host address and is ignored.
 
@@ -72,6 +76,8 @@ Within a group, peers are matched from tunnel names using the convention in `{$S
 - Site codes are compared in upper case. If a firewall's tunnels use more than one local code, the most common one is its site.
 - If your naming differs, change `{$SFOS.VPN.NAME.REGEX}`; it must have four groups in that order. Avoid quotes and backslashes in it.
 
+**All tunnels to one site.** *VPN peer site discovery* reads the peer site code from each tunnel name (`AA1_BB2` → site BB) and creates one set of items per peer site. *VPN to site BB: all tunnels down* (High) fires when every monitored tunnel to BB has been down for `{$SFOS.VPN.DOWN.TIME}`. It is active in addition to the per-tunnel alerts (Average). It is suppressed while BB's firewall is monitored in the same VPN group and none of its WAN addresses answer ping. This needs the tunnel naming convention but not a VPN group; without a group there is no peer suppression.
+
 ## Services and licenses
 
 **Services.** Twelve SFOS services are checked every 5 minutes: DNS, HA, IPS, SSL VPN, IPsec VPN, Database, Network, Antivirus (`av`), Web server (`webserver`, the admin console and user portal), NTP (`ntp`), Logging (`logging`) and SSH (`ssh`). Each reports one of eight states (untouched, stopped, initializing, running, exiting, dead, frozen, unregistered).
@@ -85,7 +91,7 @@ Within a group, peers are matched from tunnel names using the convention in `{$S
 | Alert | Severity | When |
 | --- | --- | --- |
 | License X expires within 30 days | Warning | Subscribed or trial, 30 days or fewer left (`{$SFOS.LIC.EXPIRY.WARN}`) |
-| License X expires within 7 days | High | 7 days or fewer left (`{$SFOS.LIC.EXPIRY.CRIT}`); suppresses the Warning |
+| License X expires within 7 days | Average | 7 days or fewer left (`{$SFOS.LIC.EXPIRY.CRIT}`); suppresses the Warning |
 | License X has expired | High | The status is expired or deactivated, and Zabbix saw the license subscribed or in trial within the last `{$SFOS.LIC.ACTIVE.LOOKBACK}` (365 days) |
 
 Licenses that were already expired when Zabbix first found them, such as an old trial or a subscription the Client let go before monitoring started, never alert. A license that lapses while monitored does. The expired alert also clears by itself once the license hasn't been active for `{$SFOS.LIC.ACTIVE.LOOKBACK}`. To make this possible, license status history is kept for 400 days, with an unchanged status stored once a day.

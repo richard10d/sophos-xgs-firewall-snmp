@@ -2,6 +2,20 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 2.0.2 — 2026-12-10
+
+Alert severities and outage alerts reviewed. Item keys and existing IDs are unchanged; import over 2.0.1 to update in place.
+
+- **New: *Unavailable by ICMP ping for 10m* (Disaster).** Every enabled WAN address unreachable for `{$SFOS.OUTAGE.DISASTER.TIME}` (default 10m). It has no dependency on *Unavailable by ICMP ping*, so both are active during a sustained outage. Suppressed while the Zabbix uplink is down.
+- ***Unavailable by ICMP ping*** (3 failed pings): High → Average.
+- **Outage notifications no longer list unused WAN slots.** The outage alerts now use a new item, *Other WANs reachable* (enabled WAN2 to WAN4 addresses that answered their last ping), and show it with WAN1 in the operational data. WAN2 to WAN4 ping items are renamed to say they are used only when their check macro is 1.
+- ***WAN2/3/4 address unreachable***: Warning → Average.
+- **New: one High alert per WAN after `{$SFOS.WAN.DOWN.HIGH.TIME}` (default 1h)**: *WAN1 (host address) unreachable for 1h* while another WAN answers, and *WAN2/3/4 address unreachable for 1h*. Not raised when every WAN is unreachable.
+- **New: *VPN to site BB: all tunnels down* (High).** A new discovery rule, *VPN peer site discovery*, reads peer site codes from tunnel names and alerts when every monitored tunnel to one site has been down for `{$SFOS.VPN.DOWN.TIME}`. Suppressed while the peer firewall (same VPN group) is unreachable. Tunnel status items get a `sfos.vpn.peer` tag.
+- ***No SNMP data collection*** now needs the host address to have answered ping for the whole `{$SNMP.TIMEOUT}` window. It no longer fires just after an ICMP outage ends, while SNMP polling resumes.
+- ***Zabbix server has lost internet access***: High → Disaster.
+- ***License expires within 7 days***: High → Average. *License has expired* stays High.
+
 ## 2.0.1 — 2026-12-05
 
 - Repository ready to go public: support statement in the README, `SECURITY.md` for private reports, issue forms (bug report, feature request) and a pull request checklist. 2.0.1 is in use on Zabbix 8.0.
