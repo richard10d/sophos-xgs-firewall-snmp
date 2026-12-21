@@ -40,6 +40,20 @@ Without an uplink host, firewalls behave exactly as before. If your server and p
 
 Watch the proxy itself too: if a proxy stops, its firewalls go quiet rather than alerting. Use the Zabbix server health template or a proxy "last seen" alert for that.
 
+## Data collection: when the proxy stops collecting
+
+Every check in this template runs on the Zabbix proxy (or server) that monitors the firewall. If that proxy stops collecting, values stop arriving and the template's other alerts stay quiet. Two alerts cover a proxy that is still connected but no longer collecting:
+
+| Situation | Alert |
+| --- | --- |
+| No ICMP result, up or down, stored for `{$SFOS.NODATA.TIME}` (15m) | *No ICMP data for 15m* (Average). fping or the ICMP pinger on the proxy has stopped. A firewall outage does not raise it: failed pings are still stored as 0 |
+| No SNMP value stored for 15m while ping answered the whole time | *No SNMP data for 15m* (Average). SNMP polling on the proxy has stopped. Suppressed while *No SNMP data collection* or an ICMP outage alert is active |
+
+A proxy problem raises these on every firewall that proxy monitors. Both use Zabbix's default `nodata()`, which ignores the time the proxy is offline, so a proxy that is down entirely does not raise them. Watch proxies themselves with the stock templates:
+
+- *Zabbix server health* on the Zabbix server host: an alert for each proxy not seen for `{$ZABBIX.PROXY.LAST_SEEN.MAX}` (600 s by default).
+- *Remote Zabbix proxy health* (polled by the server; needs `StatsAllowedIP` on the proxy) or *Zabbix proxy health* (on a host monitored by that proxy): process load, caches and queue.
+
 ## Multi-WAN and VPN peers
 
 **Multi-WAN firewalls (up to 4 WANs).** WAN1 is always the host's interface address, the one Zabbix polls. For each extra WAN, set `{$SFOS.WAN2.ADDRESS}`, `{$SFOS.WAN3.ADDRESS}` or `{$SFOS.WAN4.ADDRESS}` to its public IP or DNS name and the matching `{$SFOS.WANn.CHECK}` to `1`. `tools/set_snmpv3_interface.py --set-macros` asks for WAN2 to WAN4; enter `-` to remove one. Zabbix then pings every WAN that is turned on:
@@ -76,7 +90,9 @@ Within a group, peers are matched from tunnel names using the convention in `{$S
 - Site codes are compared in upper case. If a firewall's tunnels use more than one local code, the most common one is its site.
 - If your naming differs, change `{$SFOS.VPN.NAME.REGEX}`; it must have four groups in that order. Avoid quotes and backslashes in it.
 
-**All tunnels to one site.** *VPN peer site discovery* reads the peer site code from each tunnel name (`AA1_BB2` → site BB) and creates one set of items per peer site. *VPN to site BB: all tunnels down* (High) fires when every monitored tunnel to BB has been down for `{$SFOS.VPN.DOWN.TIME}`. It is active in addition to the per-tunnel alerts (Average). It is suppressed while BB's firewall is monitored in the same VPN group and none of its WAN addresses answer ping. This needs the tunnel naming convention but not a VPN group; without a group there is no peer suppression.
+**Own WAN down.** Each tunnel also gets *Local WANn reachable*, from the local WAN in its name (`AA2_BB1` = WAN2). While that WAN address does not answer ping, the tunnel's down alert is suppressed and *WANn address unreachable* (or the firewall's outage alert) is the one alert. Tunnels whose name does not follow the convention, or whose local WAN's check macro is 0, are not affected. When a WAN (local or peer) answers again after an outage, its tunnels get `{$SFOS.VPN.WAN.SETTLE}` (3m) to reconnect before they can alert.
+
+**All tunnels to one site.** *VPN peer site discovery* reads the peer site code from each tunnel name (`AA1_BB2` → site BB) and creates one set of items per peer site. *VPN to site BB: all tunnels down* (High) fires when no tunnel to BB has been up for `{$SFOS.VPN.DOWN.TIME}` although at least one is expected up: enabled, activated, with this firewall's WAN and (in the same VPN group) BB's WAN for that tunnel answering ping. A WAN outage at either end raises that WAN's alert instead. It is active in addition to the per-tunnel alerts (Average).
 
 ## Services and licenses
 

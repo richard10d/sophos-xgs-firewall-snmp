@@ -16,6 +16,7 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$SFOS.WAN2.ADDRESS}` / `{$SFOS.WAN2.CHECK}` (also WAN3, WAN4) | empty / 0 | Address of each extra WAN; set its check to 1 to ping it too. WAN1 is the host address |
 | `{$SFOS.OUTAGE.DISASTER.TIME}` | 10m | Every enabled WAN unreachable this long raises *Unavailable by ICMP ping for 10m* (Disaster) |
 | `{$SFOS.WAN.DOWN.HIGH.TIME}` | 1h | One WAN unreachable this long, while the firewall answers on another WAN, raises that WAN's High alert |
+| `{$SFOS.NODATA.TIME}` | 15m | No stored ICMP or SNMP value for this long raises *No ICMP data* or *No SNMP data* (collection stopped on the proxy or server) |
 | `{$ICMP.LOSS.WARN:"WAN2"}` | 20 | Packet loss (%) over 5 minutes before a Warning, per WAN (`WAN1` to `WAN4`) |
 | `{$ICMP.RESPONSE.TIME.WARN:"WAN2"}` | 0.15 | Average response time in seconds over 5 minutes before a Warning, per WAN; raise it for LTE or satellite |
 | `{$SFOS.VPN.NAME.REGEX}` | `^([A-Za-z]+)([0-9]+)_([A-Za-z]+)([0-9]+)$` | Tunnel naming convention: local site, local WAN, peer site, peer WAN |
@@ -34,6 +35,7 @@ Set these on the host to override. Context macros scope to one interface or tunn
 | `{$SFOS.LIC.STATUS.MATCHES}` | `^(1\|3\|4\|5)$` | License statuses discovered: evaluating, subscribed, expired, deactivated |
 | `{$SFOS.VPN.PARENT.CHECK}` | 1 | 0 = plain tunnel-down alert (no gateway tie) |
 | `{$SFOS.VPN.DOWN.TIME}` | 3m | Tunnel must be inactive this long; also the window for *VPN to site …: all tunnels down* |
+| `{$SFOS.VPN.WAN.SETTLE}` | 3m | After a local or peer WAN answers ping again, tunnels using it get this long to reconnect before any tunnel alert |
 | `{$SFOS.VPN.TYPE.MATCHES}` | ^(2\|3)$ | Add 1 to include host-to-host connections |
 | `{$NET.IF.IFNAME.NOT_MATCHES}` | lo, xfrm, kernel tunnels, XGS internal interfaces (oct0, switch chip) | Interfaces never discovered for link alerts |
 | `{$SFOS.TEMP.WARN:"CPU"}` / `{$SFOS.TEMP.CRIT:"CPU"}` | 85 / 95 | Temperature thresholds per sensor (CPU or NPU) |

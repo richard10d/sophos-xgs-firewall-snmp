@@ -2,6 +2,20 @@
 
 Updating in place keeps history: item keys don't change between versions, except the zone items noted under 1.4.1. See *Upgrading to a newer version* in the [README](README.md).
 
+## 2.0.3 — 2026-12-21
+
+Data-collection alerts and VPN alert correlation fixes. Item keys and existing IDs are unchanged; import over 2.0.2 to update in place. In use on Zabbix 8.0.
+
+- **New: *No ICMP data for 15m* (Average).** No ICMP result, up or down, stored for the host address in `{$SFOS.NODATA.TIME}` (default 15m): fping or the ICMP pinger on the monitoring proxy has stopped. Firewall outages do not raise it.
+- **New: *No SNMP data for 15m* (Average).** No CPU utilization value stored in `{$SFOS.NODATA.TIME}` while ping answered the whole time and the SNMP interface is not marked unavailable: SNMP polling on the monitoring proxy has stopped. Depends on *No SNMP data collection* and the ICMP outage alerts.
+- Both use the default proxy-aware `nodata()`, so they stay quiet while the monitoring proxy is offline. Proxy availability belongs to the stock *Zabbix server health* template.
+- **Fix: peer-aware tunnel alerts were never created.** With `{$SFOS.VPN.GROUP}` set, the IPsec discovery override was meant to swap each tunnel's plain *Tunnel down* alert for the peer-aware one. Its two trigger operations matched on text containing LLD macros, which Zabbix never matched, so the peer items were created but the plain alerts stayed and the peer-aware ones were not. The operations now use regular expressions without LLD macros. On import, the plain alerts become lost and the peer-aware ones are created.
+- **IPsec discovery disables lost entities immediately** (deleted after 7d as before), so tunnel alerts that are no longer discovered stop firing.
+- **Tunnel alerts are suppressed while the tunnel's own local WAN address is unreachable.** New per-tunnel item *Local WANn reachable*, with the local WAN taken from the tunnel name (`AA2_BB1` = WAN2). A WAN address outage at the hub now raises that WAN's alert, not one alert per tunnel. Unknown local WAN, or a WAN whose check macro is 0: always reachable.
+- ***VPN to site BB: all tunnels down*** now fires only when at least one tunnel to that site is expected up (enabled, activated, local WAN and, when monitored, peer WAN answering), using new items *Expected up* and *VPN to site BB: tunnels expected up*. A WAN outage at either end no longer raises it.
+- **Tunnels get time to re-establish after a WAN comes back.** Tunnel-down and *all tunnels down* alerts now need the local and peer WAN to have answered ping for `{$SFOS.VPN.WAN.SETTLE}` (default 3m). Previously, when a site came back after a long outage, every peer raised a tunnel-down alert for the minute or so before its tunnels reconnected.
+- ***Sophos REST API: requests failing*** also depends on *Host address (WAN1) unreachable, reachable on another WAN*: the API is reached on the host address.
+
 ## 2.0.2 — 2026-12-10
 
 Alert severities and outage alerts reviewed. Item keys and existing IDs are unchanged; import over 2.0.1 to update in place. In use on Zabbix 8.0.

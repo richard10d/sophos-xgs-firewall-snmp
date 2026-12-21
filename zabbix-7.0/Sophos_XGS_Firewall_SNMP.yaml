@@ -8,7 +8,7 @@ zabbix_export:
     template: Sophos XGS Firewall SNMP
     name: Sophos XGS Firewall SNMP
     description: |-
-      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 2.0.2.
+      Sophos XGS Firewall (SFOS) by SNMP with alert dependencies. Version 2.0.3.
       By Richard Roderick, 10D Tech. Tested on XGS 116, 126 and 2100 with SNMPv2c and SNMPv3.
       Copyright (c) 2026 Richard Roderick (10D Tech). Released under the MIT License.
       Not affiliated with or endorsed by Sophos. Sophos and XGS are trademarks of Sophos Ltd.
@@ -151,6 +151,17 @@ zabbix_export:
       tags:
       - tag: component
         value: health
+      triggers:
+      - uuid: 14f1ddc20596447abccd13e7d6259421
+        expression: nodata(/Sophos XGS Firewall SNMP/icmpping,{$SFOS.NODATA.TIME})=1
+        name: No ICMP data for {$SFOS.NODATA.TIME}
+        priority: AVERAGE
+        description: 'No ICMP check result, up or down, has been stored for the host address in {$SFOS.NODATA.TIME} (default 15m). The ICMP checks themselves are not running: typically fping missing or broken, or the ICMP pinger processes stalled, on the Zabbix proxy or server that monitors this host. Firewall outages do not raise it, since failed pings are still stored as 0. By default nodata() is suppressed while the monitoring proxy is offline; proxy availability is monitored by the "Zabbix server health" template.'
+        tags:
+        - tag: scope
+          value: availability
+        - tag: component
+          value: monitoring
     - uuid: 1a9ccb45f8884600b52684ed9c533007
       name: 'ICMP ping: WAN2 address (used only when its check macro is 1)'
       type: SIMPLE
@@ -3346,7 +3357,7 @@ zabbix_export:
           formulaid: C
       lifetime_type: DELETE_AFTER
       lifetime: 7d
-      enabled_lifetime_type: DISABLE_NEVER
+      enabled_lifetime_type: DISABLE_IMMEDIATELY
       description: 'SFOS-FIREWALL-MIB sfosIPSecVpnTunnelTable. Activated site-to-site and route-based (tunnel-interface) connections only. Tunnel names matching {$SFOS.VPN.NAME.REGEX} (e.g. AA1_BB2) also get a peer check: the down alert is suppressed while the peer firewall''s WAN address it connects to is unreachable.'
       item_prototypes:
       - uuid: faaabb57d8524da3a114cc7ee6f117ce
@@ -3472,12 +3483,67 @@ zabbix_export:
           value: '{#VPN.PEER.SITE}'
         - tag: vpn.group
           value: '{#VPN.GROUP}'
+      - uuid: 51c877fd71b642ee97e45b4a542e9ccc
+        name: 'VPN {#VPN.NAME}: Local WAN{#VPN.LOCAL.WAN} reachable'
+        type: CALCULATED
+        key: sfos.vpn.local.up["{#VPN.NAME}"]
+        delay: 1m
+        history: 7d
+        trends: '0'
+        params: ({#VPN.LOCAL.WAN}=0)+({#VPN.LOCAL.WAN}=1)*max(//icmpping,{$SFOS.VPN.PEER.WINDOW})+({#VPN.LOCAL.WAN}=2 and {$SFOS.WAN2.CHECK}=0)+({#VPN.LOCAL.WAN}=2 and {$SFOS.WAN2.CHECK}=1)*max(//icmpping[{$SFOS.WAN2.ADDRESS}],{$SFOS.VPN.PEER.WINDOW})+({#VPN.LOCAL.WAN}=3 and {$SFOS.WAN3.CHECK}=0)+({#VPN.LOCAL.WAN}=3 and {$SFOS.WAN3.CHECK}=1)*max(//icmpping[{$SFOS.WAN3.ADDRESS}],{$SFOS.VPN.PEER.WINDOW})+({#VPN.LOCAL.WAN}=4 and {$SFOS.WAN4.CHECK}=0)+({#VPN.LOCAL.WAN}=4 and {$SFOS.WAN4.CHECK}=1)*max(//icmpping[{$SFOS.WAN4.ADDRESS}],{$SFOS.VPN.PEER.WINDOW})
+        description: '1 when this firewall''s own WAN address that the tunnel uses (from the tunnel name, e.g. AA2_BB1 = WAN2) answered ping within {$SFOS.VPN.PEER.WINDOW}. Always 1 when the local WAN is unknown (0) or its address is not set (check macro 0). While it is 0, this tunnel''s down alert is suppressed: the WAN alert covers it.'
+        valuemap:
+          name: Service state
+        tags:
+        - tag: component
+          value: vpn
+        - tag: vpn
+          value: '{#VPN.NAME}'
+        - tag: sfos.vpn.peer
+          value: '{#VPN.PEER.CODE}'
+      - uuid: 4184649cc04b4e54bcdb1a0c35803add
+        name: 'VPN {#VPN.NAME}: Expected up (local WAN only)'
+        type: CALCULATED
+        key: sfos.vpn.expected["{#VPN.NAME}",local]
+        delay: 1m
+        history: 7d
+        trends: '0'
+        params: ({$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1)*(last(//sfos.vpn.activated["{#VPN.NAME}"])=1)*(min(//sfos.vpn.local.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0)
+        description: '1 when the tunnel is enabled and activated and its local WAN has answered ping for {$SFOS.VPN.WAN.SETTLE}. Used by "VPN to site ...: all tunnels down".'
+        valuemap:
+          name: Service state
+        tags:
+        - tag: component
+          value: vpn
+        - tag: vpn
+          value: '{#VPN.NAME}'
+        - tag: sfos.vpn.peer
+          value: '{#VPN.PEER.CODE}'
+      - uuid: ab2b1e95bf0d44f881488e742ea5da44
+        name: 'VPN {#VPN.NAME}: Expected up (local WAN and peer reachable)'
+        type: CALCULATED
+        key: sfos.vpn.expected["{#VPN.NAME}",peer]
+        delay: 1m
+        history: 7d
+        trends: '0'
+        params: ({$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1)*(last(//sfos.vpn.activated["{#VPN.NAME}"])=1)*(min(//sfos.vpn.local.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0)*((last(//sfos.vpn.peer.known["{#VPN.NAME}"])=0) or (min(//sfos.vpn.peer.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0))
+        description: '1 when the tunnel is enabled and activated, its local WAN has answered ping for {$SFOS.VPN.WAN.SETTLE}, and the peer WAN answers ping (or the peer is not monitored). Used by "VPN to site ...: all tunnels down".'
+        valuemap:
+          name: Service state
+        tags:
+        - tag: component
+          value: vpn
+        - tag: vpn
+          value: '{#VPN.NAME}'
+        - tag: sfos.vpn.peer
+          value: '{#VPN.PEER.CODE}'
+        discover: NO_DISCOVER
       trigger_prototypes:
       - uuid: 05ea29ea3cb74ffe9ea0e8fec698dd4b
-        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=1 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and max(/Sophos XGS Firewall SNMP/sfos.vpn.parent.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=1'
+        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=1 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and max(/Sophos XGS Firewall SNMP/sfos.vpn.parent.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=1 and min(/Sophos XGS Firewall SNMP/sfos.vpn.local.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0'
         name: 'VPN {#VPN.NAME}: Tunnel down (gateway {#VPN.PARENT} is up)'
         priority: AVERAGE
-        description: Tunnel inactive for {$SFOS.VPN.DOWN.TIME} while its local gateway interface {#VPN.PARENT} stayed up. If {#VPN.PARENT} goes down, only that interface alert fires.
+        description: Tunnel inactive for {$SFOS.VPN.DOWN.TIME} while its local gateway interface {#VPN.PARENT} stayed up. If {#VPN.PARENT} goes down, only that interface alert fires. Suppressed while this firewall's own WAN{#VPN.LOCAL.WAN} address (from the tunnel name) is unreachable, and until it and the peer WAN have answered ping for {$SFOS.VPN.WAN.SETTLE}, so tunnels can re-establish after a WAN comes back.
         dependencies:
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and min(/Sophos XGS Firewall SNMP/icmpping,{$SNMP.TIMEOUT})=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
@@ -3489,10 +3555,10 @@ zabbix_export:
         - tag: parent
           value: '{#VPN.PARENT}'
       - uuid: 5fe9f47cdf184972b2c63968a76816b9
-        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=0 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0'
+        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=0 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and min(/Sophos XGS Firewall SNMP/sfos.vpn.local.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0'
         name: 'VPN {#VPN.NAME}: Tunnel down (no gateway check)'
         priority: AVERAGE
-        description: Fallback used when {$SFOS.VPN.PARENT.CHECK} is 0, for tunnels whose local gateway does not map to a discovered interface.
+        description: Fallback used when {$SFOS.VPN.PARENT.CHECK} is 0, for tunnels whose local gateway does not map to a discovered interface. Suppressed while this firewall's own WAN{#VPN.LOCAL.WAN} address (from the tunnel name) is unreachable, and until it and the peer WAN have answered ping for {$SFOS.VPN.WAN.SETTLE}, so tunnels can re-establish after a WAN comes back.
         dependencies:
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and min(/Sophos XGS Firewall SNMP/icmpping,{$SNMP.TIMEOUT})=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
@@ -3502,11 +3568,11 @@ zabbix_export:
         - tag: vpn
           value: '{#VPN.NAME}'
       - uuid: 928be2e8f99445c2a788f2ca889f5a87
-        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=1 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and max(/Sophos XGS Firewall SNMP/sfos.vpn.parent.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=1 and (last(/Sophos XGS Firewall SNMP/sfos.vpn.peer.known["{#VPN.NAME}"])=0 or last(/Sophos XGS Firewall SNMP/sfos.vpn.peer.up["{#VPN.NAME}"])>0)'
+        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=1 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and max(/Sophos XGS Firewall SNMP/sfos.vpn.parent.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=1 and (last(/Sophos XGS Firewall SNMP/sfos.vpn.peer.known["{#VPN.NAME}"])=0 or min(/Sophos XGS Firewall SNMP/sfos.vpn.peer.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0) and min(/Sophos XGS Firewall SNMP/sfos.vpn.local.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0'
         name: 'VPN {#VPN.NAME}: Tunnel down (gateway {#VPN.PARENT} and peer {#VPN.PEER.SITE} WAN{#VPN.PEER.WAN} are up)'
         discover: NO_DISCOVER
         priority: AVERAGE
-        description: Tunnel inactive for {$SFOS.VPN.DOWN.TIME} while its local gateway interface {#VPN.PARENT} stayed up. If {#VPN.PARENT} goes down, only that interface alert fires. Also suppressed while the peer {#VPN.PEER.SITE} is monitored here and its WAN{#VPN.PEER.WAN} address is unreachable; that firewall's own alert covers it.
+        description: Tunnel inactive for {$SFOS.VPN.DOWN.TIME} while its local gateway interface {#VPN.PARENT} stayed up. If {#VPN.PARENT} goes down, only that interface alert fires. Also suppressed while the peer {#VPN.PEER.SITE} is monitored here and its WAN{#VPN.PEER.WAN} address is unreachable; that firewall's own alert covers it. Suppressed while this firewall's own WAN{#VPN.LOCAL.WAN} address (from the tunnel name) is unreachable, and until it and the peer WAN have answered ping for {$SFOS.VPN.WAN.SETTLE}, so tunnels can re-establish after a WAN comes back.
         dependencies:
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and min(/Sophos XGS Firewall SNMP/icmpping,{$SNMP.TIMEOUT})=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
@@ -3520,11 +3586,11 @@ zabbix_export:
         - tag: peer
           value: '{#VPN.PEER.SITE}'
       - uuid: 4dbf02769c354a16b8182e619dfd4c6f
-        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=0 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and (last(/Sophos XGS Firewall SNMP/sfos.vpn.peer.known["{#VPN.NAME}"])=0 or last(/Sophos XGS Firewall SNMP/sfos.vpn.peer.up["{#VPN.NAME}"])>0)'
+        expression: '{$SFOS.VPN.PARENT.CHECK:"{#VPN.NAME}"}=0 and {$SFOS.VPN.CONTROL:"{#VPN.NAME}"}=1 and last(/Sophos XGS Firewall SNMP/sfos.vpn.activated["{#VPN.NAME}"])=1 and max(/Sophos XGS Firewall SNMP/sfos.vpn.status["{#VPN.NAME}"],{$SFOS.VPN.DOWN.TIME})=0 and (last(/Sophos XGS Firewall SNMP/sfos.vpn.peer.known["{#VPN.NAME}"])=0 or min(/Sophos XGS Firewall SNMP/sfos.vpn.peer.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0) and min(/Sophos XGS Firewall SNMP/sfos.vpn.local.up["{#VPN.NAME}"],{$SFOS.VPN.WAN.SETTLE})>0'
         name: 'VPN {#VPN.NAME}: Tunnel down (peer {#VPN.PEER.SITE} WAN{#VPN.PEER.WAN} is up, no gateway check)'
         discover: NO_DISCOVER
         priority: AVERAGE
-        description: Fallback used when {$SFOS.VPN.PARENT.CHECK} is 0, for tunnels whose local gateway does not map to a discovered interface. Suppressed while the peer {#VPN.PEER.SITE} is monitored here and its WAN{#VPN.PEER.WAN} address is unreachable.
+        description: Fallback used when {$SFOS.VPN.PARENT.CHECK} is 0, for tunnels whose local gateway does not map to a discovered interface. Suppressed while the peer {#VPN.PEER.SITE} is monitored here and its WAN{#VPN.PEER.WAN} address is unreachable. Suppressed while this firewall's own WAN{#VPN.LOCAL.WAN} address (from the tunnel name) is unreachable, and until it and the peer WAN have answered ping for {$SFOS.VPN.WAN.SETTLE}, so tunnels can re-establish after a WAN comes back.
         dependencies:
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and min(/Sophos XGS Firewall SNMP/icmpping,{$SNMP.TIMEOUT})=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
@@ -3559,7 +3625,7 @@ zabbix_export:
           // Copyright (c) 2026 Richard Roderick (10D Tech). MIT License (see LICENSE).
           // Derives {#VPN.PARENT} (the interface name the tunnel listens on) from
           // sfosIPSecVpnLocalgwPort, e.g. "Port2" or "Port2 - 203.0.113.10" -> "Port2",
-          // and {#VPN.PEER.SITE} / {#VPN.PEER.WAN} from the tunnel name (see below).
+          // and {#VPN.LOCAL.WAN} (1-4, 0 = unknown), {#VPN.PEER.SITE} / {#VPN.PEER.WAN} from the tunnel name (see below).
           // Tunnel names follow {$SFOS.VPN.NAME.REGEX}: local site, local WAN, peer site, peer WAN,
           // e.g. AA1_BB2 = from AA's WAN1 to BB's WAN2. Site codes are compared in upper case.
           function parseName(name) {
@@ -3585,6 +3651,8 @@ zabbix_export:
               rows[i]['{#VPN.PEER.SITE}'] = (p && GROUP) ? p.peerSite : '';
               rows[i]['{#VPN.PEER.WAN}'] = p ? p.peerWan : '';
               rows[i]['{#VPN.PEER.CODE}'] = p ? p.peerSite : '';
+              var lw = p ? +p.localWan : 0;
+              rows[i]['{#VPN.LOCAL.WAN}'] = (lw >= 1 && lw <= 4) ? String(lw) : '0';
           }
           return JSON.stringify(rows);
       overrides:
@@ -3602,16 +3670,24 @@ zabbix_export:
           value: ': Peer '
           discover: DISCOVER
         - operationobject: TRIGGER_PROTOTYPE
-          operator: LIKE
-          value: peer {#VPN.PEER.SITE}
+          operator: REGEXP
+          value: '[( ]peer '
           discover: DISCOVER
         - operationobject: TRIGGER_PROTOTYPE
-          operator: LIKE
-          value: (gateway {#VPN.PARENT} is up)
+          operator: REGEXP
+          value: ' is up\)$'
           discover: NO_DISCOVER
         - operationobject: TRIGGER_PROTOTYPE
           operator: LIKE
           value: (no gateway check)
+          discover: NO_DISCOVER
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: Expected up (local WAN and peer
+          discover: DISCOVER
+        - operationobject: ITEM_PROTOTYPE
+          operator: LIKE
+          value: Expected up (local WAN only)
           discover: NO_DISCOVER
     - uuid: 8388a398c09d412d98d307a0a0f62fc3
       name: VPN peer site discovery
@@ -3621,7 +3697,7 @@ zabbix_export:
       delay: 30m
       lifetime: 7d
       enabled_lifetime_type: DISABLE_NEVER
-      description: Peer site codes from this firewall's tunnel names ({$SFOS.VPN.NAME.REGEX}, e.g. AA1_BB2 = site BB). One set of items per peer site, and a High alert when every tunnel to that site is down.
+      description: Peer site codes from this firewall's tunnel names ({$SFOS.VPN.NAME.REGEX}, e.g. AA1_BB2 = site BB). One set of items per peer site, and a High alert when every tunnel to that site is down while at least one is expected up.
       item_prototypes:
       - uuid: aa678bc137624fe08177ee5847ac7812
         name: 'VPN to site {#PEER.SITE}: tunnels monitored'
@@ -3679,13 +3755,27 @@ zabbix_export:
           value: vpn
         - tag: peer
           value: '{#PEER.SITE}'
+      - uuid: 7eeb796ca2304245aec7591d19744a11
+        name: 'VPN to site {#PEER.SITE}: tunnels expected up'
+        type: CALCULATED
+        key: sfos.vpn.site.expected[{#PEER.SITE}]
+        delay: 1m
+        history: 7d
+        trends: '0'
+        params: sum(last_foreach(//sfos.vpn.expected[*,*]?[tag="sfos.vpn.peer:{#PEER.SITE}"]))
+        description: Tunnels to site {#PEER.SITE} that are enabled, activated, and have both ends' WAN addresses answering ping.
+        tags:
+        - tag: component
+          value: vpn
+        - tag: peer
+          value: '{#PEER.SITE}'
       trigger_prototypes:
       - uuid: e79c8c8e383e4f81b37ea36f032bac6c
-        expression: min(/Sophos XGS Firewall SNMP/sfos.vpn.site.tunnels[{#PEER.SITE}],{$SFOS.VPN.DOWN.TIME})>0 and max(/Sophos XGS Firewall SNMP/sfos.vpn.site.up[{#PEER.SITE}],{$SFOS.VPN.DOWN.TIME})=0 and (last(/Sophos XGS Firewall SNMP/sfos.vpn.site.peer.known[{#PEER.SITE}])=0 or last(/Sophos XGS Firewall SNMP/sfos.vpn.site.peer.up[{#PEER.SITE}])>0)
+        expression: max(/Sophos XGS Firewall SNMP/sfos.vpn.site.up[{#PEER.SITE}],{$SFOS.VPN.DOWN.TIME})=0 and min(/Sophos XGS Firewall SNMP/sfos.vpn.site.expected[{#PEER.SITE}],{$SFOS.VPN.DOWN.TIME})>0
         name: 'VPN to site {#PEER.SITE}: all tunnels down'
-        opdata: 'Tunnels up: {ITEM.LASTVALUE2} of {ITEM.LASTVALUE1}'
+        opdata: 'Tunnels up: {ITEM.LASTVALUE1}, expected up: {ITEM.LASTVALUE2}'
         priority: HIGH
-        description: Every monitored tunnel to site {#PEER.SITE} has been down for {$SFOS.VPN.DOWN.TIME}. Active in addition to the per-tunnel alerts. Suppressed while the peer firewall (same {$SFOS.VPN.GROUP}) is monitored and none of its WAN addresses answer ping.
+        description: 'No tunnel to site {#PEER.SITE} has been up for {$SFOS.VPN.DOWN.TIME} although at least one is expected up: enabled, activated, with this firewall''s WAN and (when monitored) the peer''s WAN answering ping. A WAN outage at either end raises that WAN''s alert instead. Active in addition to the per-tunnel alerts.'
         dependencies:
         - name: No SNMP data collection
           expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and min(/Sophos XGS Firewall SNMP/icmpping,{$SNMP.TIMEOUT})=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
@@ -4490,6 +4580,9 @@ zabbix_export:
       description: 'License statuses to discover: 1 evaluating, 3 subscribed, 4 expired, 5 deactivated. 0 none and 2 not subscribed are left out.'
     - macro: '{$SFOS.MEMORY.PUSED.MAX}'
       value: '90'
+    - macro: '{$SFOS.NODATA.TIME}'
+      value: 15m
+      description: Time without any stored ICMP or SNMP value before "No ICMP data for ..." or "No SNMP data for ..." fires.
     - macro: '{$SFOS.OUTAGE.DISASTER.TIME}'
       value: 10m
       description: Time every enabled WAN address must be unreachable before "Unavailable by ICMP ping for ..." (Disaster).
@@ -4553,6 +4646,9 @@ zabbix_export:
     - macro: '{$SFOS.VPN.TYPE.MATCHES}'
       value: ^(2|3)$
       description: 1=host-to-host, 2=site-to-site, 3=tunnel-interface (route-based).
+    - macro: '{$SFOS.VPN.WAN.SETTLE}'
+      value: 3m
+      description: After a local or peer WAN address answers ping again, tunnels using it get this long to re-establish before a tunnel-down or "all tunnels down" alert can fire.
     - macro: '{$SFOS.WAN.DOWN.HIGH.TIME}'
       value: 1h
       description: Time a single WAN address must be unreachable, while the firewall answers on another WAN, before its High alert.
@@ -4964,6 +5060,23 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
+  - uuid: 4846a63d96f94e769357d4097c271000
+    expression: nodata(/Sophos XGS Firewall SNMP/system.cpu.util,{$SFOS.NODATA.TIME})=1 and min(/Sophos XGS Firewall SNMP/icmpping,{$SFOS.NODATA.TIME})=1
+    name: No SNMP data for {$SFOS.NODATA.TIME}
+    priority: AVERAGE
+    description: 'No value has been stored for CPU utilization (polled every minute) in {$SFOS.NODATA.TIME} (default 15m) while the host address answered ping for the same period, and the SNMP interface is not marked unavailable. SNMP polling is not running: typically SNMP pollers stalled on the Zabbix proxy or server that monitors this host. Suppressed during ICMP outages and while "No SNMP data collection" is active. By default nodata() is suppressed while the monitoring proxy is offline.'
+    dependencies:
+    - name: No SNMP data collection
+      expression: max(/Sophos XGS Firewall SNMP/zabbix[host,snmp,available],{$SNMP.TIMEOUT})=0 and min(/Sophos XGS Firewall SNMP/icmpping,{$SNMP.TIMEOUT})=1 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Unavailable by ICMP ping
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and max(/Sophos XGS Firewall SNMP/sfos.wan.other.up,#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Host address (WAN1) unreachable, reachable on another WAN
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/sfos.wan.other.up)>0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    tags:
+    - tag: scope
+      value: availability
+    - tag: component
+      value: monitoring
   - uuid: f7a85a91c1884b37b8ad7f42f55824c6
     expression: count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","200")=0 and count(/Sophos XGS Firewall SNMP/sfos.api.status,#3,"eq","0")=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     name: 'Sophos REST API: requests failing'
@@ -4973,6 +5086,8 @@ zabbix_export:
     dependencies:
     - name: Unavailable by ICMP ping
       expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and max(/Sophos XGS Firewall SNMP/sfos.wan.other.up,#3)=0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
+    - name: Host address (WAN1) unreachable, reachable on another WAN
+      expression: max(/Sophos XGS Firewall SNMP/icmpping,#3)=0 and last(/Sophos XGS Firewall SNMP/sfos.wan.other.up)>0 and (last(/Sophos XGS Firewall SNMP/sfos.uplink.known)=0 or last(/Sophos XGS Firewall SNMP/sfos.uplink.up)>0)
     tags:
     - tag: scope
       value: availability

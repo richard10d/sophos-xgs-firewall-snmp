@@ -2,7 +2,7 @@
 
 A Zabbix template for Sophos Firewall (SFOS) over SNMP, built to raise **one root-cause alert per failure** instead of an alert storm. It follows interfaces as they come and go, understands VPN tunnels and their peers, and can read the interface names and zones you assign on the firewall.
 
-- **Version:** 2.0.2 for Zabbix 7.0 and 8.0; 1.15.2 (frozen) for Zabbix 6.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 2.0.3 for Zabbix 7.0 and 8.0; 1.15.2 (frozen) for Zabbix 6.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Author:** Richard Roderick, 10D Tech
 
@@ -20,7 +20,7 @@ Each Zabbix version has its own folder. Use the file that matches your Zabbix se
 | --- | --- | --- |
 | 6.0 LTS (6.0.13 or later) | [`zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-6.0/Sophos_XGS_Firewall_SNMP.yaml) | **Frozen at 1.15.2, no longer maintained.** Last tested on a 6.0 server with 1.15.0 (XGS 116, 126 and 2100). New features go into the 7.0 and 8.0 files only |
 | 7.0 LTS | [`zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-7.0/Sophos_XGS_Firewall_SNMP.yaml) | Passes Zabbix 7.0's import and item API validation; never tested on a 7.0 server |
-| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested.** In use with 2.0.2 on a Zabbix 8.0 server; the version tested going forward |
+| 8.0 LTS | [`zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml`](zabbix-8.0/Sophos_XGS_Firewall_SNMP.yaml) | **Tested.** In use with 2.0.3 on a Zabbix 8.0 server; the version tested going forward |
 
 All three files are the same template with the same element IDs, so after you upgrade Zabbix you can import the newer file over the old one and keep all history (see [Upgrading Zabbix](docs/install.md#upgrading-zabbix-60--70--80)). Versions in between (6.2, 6.4, 7.2, 7.4) can import the file for the version below them.
 
@@ -56,7 +56,7 @@ Replacing another Sophos template? Read [Installation](docs/install.md#installat
 |---|---|
 | [Installation and upgrades](docs/install.md) | Requirements, step-by-step setup (SNMPv2c and SNMPv3, the SNMPv3 scripts), verification, upgrading the template or Zabbix, rollback |
 | [Configuration reference](docs/configuration.md) | Every macro you can tune, with defaults |
-| [Features in detail](docs/features.md) | How the alerts are tied together, Zabbix uplink, multi-WAN and VPN peers, services and licenses, hardware, interface names and zones from the REST API |
+| [Features in detail](docs/features.md) | How the alerts are tied together, Zabbix uplink, data collection (proxy stopped collecting), multi-WAN and VPN peers, services and licenses, hardware, interface names and zones from the REST API |
 | [WAN usage reporting](docs/reporting.md) | Weekly and monthly reports and the dashboard script |
 | [Troubleshooting and notes](docs/troubleshooting.md) | Known limitations, Zabbix 7.0 and 8.0 notes |
 | [Development and releases](docs/development.md) | Repository layout, the build, making a release |
